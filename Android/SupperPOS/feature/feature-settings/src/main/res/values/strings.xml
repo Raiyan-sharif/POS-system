@@ -1,0 +1,4 @@
+<resources>
+    <string name="feature_settings_title">Settings</string>
+    <string name="feature_settings_subtitle">Store info, printers, tax rules, sync status, and backup</string>
+</resources>

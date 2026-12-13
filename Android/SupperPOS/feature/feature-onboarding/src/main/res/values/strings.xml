@@ -1,0 +1,4 @@
+<resources>
+    <string name="feature_onboarding_title">Store Setup</string>
+    <string name="feature_onboarding_subtitle">Configure shop type, currency, tax, and first branch</string>
+</resources>

@@ -1,0 +1,4 @@
+<resources>
+    <string name="feature_products_title">Products &amp; Categories</string>
+    <string name="feature_products_subtitle">Catalog, variants, barcodes, and CSV import/export</string>
+</resources>

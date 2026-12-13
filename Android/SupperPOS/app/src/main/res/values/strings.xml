@@ -1,3 +1,18 @@
 <resources>
     <string name="app_name">SupperPOS</string>
+    <string name="nav_sell">Sell</string>
+    <string name="nav_products">Products</string>
+    <string name="nav_reports">Reports</string>
+    <string name="nav_more">More</string>
+    <string name="nav_dashboard">Dashboard</string>
+    <string name="nav_inventory">Inventory</string>
+    <string name="nav_purchases">Purchases</string>
+    <string name="nav_customers">Customers</string>
+    <string name="nav_expenses">Expenses</string>
+    <string name="nav_staff">Staff</string>
+    <string name="nav_settings">Settings</string>
+    <string name="nav_restaurant">Restaurant</string>
+    <string name="nav_auth">PIN &amp; Auth</string>
+    <string name="nav_onboarding">Store Setup</string>
+    <string name="more_hub_title">More Modules</string>
 </resources>

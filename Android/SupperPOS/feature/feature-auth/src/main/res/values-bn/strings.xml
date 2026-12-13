@@ -1,0 +1,4 @@
+<resources>
+    <string name="feature_auth_title">স্টাফ পিন ও সাইন ইন</string>
+    <string name="feature_auth_subtitle">অফলাইন স্টাফ পিন লক এবং ডিভাইস নিবন্ধন</string>
+</resources>

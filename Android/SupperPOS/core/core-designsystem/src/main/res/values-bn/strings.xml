@@ -1,0 +1,8 @@
+<resources>
+    <string name="sync_status_online">অনলাইন</string>
+    <string name="sync_status_offline">অফলাইন</string>
+    <string name="sync_status_syncing">সিঙ্ক হচ্ছে</string>
+    <string name="sync_status_pending">%1$dটি বাকি</string>
+    <string name="sync_status_offline_pending">অফলাইন (%1$d)</string>
+    <string name="sync_status_error">সিঙ্ক ত্রুটি</string>
+</resources>

@@ -1,0 +1,4 @@
+<resources>
+    <string name="feature_sales_title">POS Checkout</string>
+    <string name="feature_sales_subtitle">Offline-first billing, barcode scanning, and split payments</string>
+</resources>

@@ -1,0 +1,4 @@
+<resources>
+    <string name="feature_purchases_title">Purchases &amp; Suppliers</string>
+    <string name="feature_purchases_subtitle">Purchase orders, GRN receiving, and supplier payments</string>
+</resources>

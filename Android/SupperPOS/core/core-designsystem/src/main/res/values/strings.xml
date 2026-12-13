@@ -1,0 +1,8 @@
+<resources>
+    <string name="sync_status_online">Online</string>
+    <string name="sync_status_offline">Offline</string>
+    <string name="sync_status_syncing">Syncing</string>
+    <string name="sync_status_pending">%1$d pending</string>
+    <string name="sync_status_offline_pending">Offline (%1$d)</string>
+    <string name="sync_status_error">Sync error</string>
+</resources>

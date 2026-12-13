@@ -1,0 +1,4 @@
+<resources>
+    <string name="feature_dashboard_title">Dashboard</string>
+    <string name="feature_dashboard_subtitle">Daily sales summary, profit, cash drawer, and stock alerts</string>
+</resources>

@@ -1,0 +1,45 @@
+package com.supperpos.core.database
+
+import androidx.room.testing.MigrationTestHelper
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class SupperPosDatabaseMigrationTest {
+
+    @get:Rule
+    val helper = MigrationTestHelper(
+        InstrumentationRegistry.getInstrumentation(),
+        SupperPosDatabase::class.java
+    )
+
+    @Test
+    fun createVersion1SchemaSucceedsAndExportsValidTables() {
+        helper.createDatabase(TEST_DB, 1).use { db ->
+            db.execSQL(
+                """
+                INSERT INTO businesses (
+                    id, name, ownerName, phone, email, businessType, currencySymbol,
+                    currencyCode, taxMode, costingMethod, createdAt, updatedAt,
+                    version, isDeleted, syncStatus, deviceId, createdBy, updatedBy
+                ) VALUES (
+                    'biz-1', 'Dhaka Super Shop', 'Kamal', '01711000000', '',
+                    'GROCERY', '৳', 'BDT', 'EXCLUSIVE', 'WEIGHTED_AVERAGE',
+                    1000, 1000, 1, 0, 'PENDING', 'dev-1', 'usr-1', 'usr-1'
+                )
+                """.trimIndent()
+            )
+            db.query("SELECT name FROM businesses WHERE id = 'biz-1'").use { cursor ->
+                org.junit.Assert.assertTrue(cursor.moveToFirst())
+                org.junit.Assert.assertEquals("Dhaka Super Shop", cursor.getString(0))
+            }
+        }
+    }
+
+    companion object {
+        private const val TEST_DB = "supperpos-migration-test.db"
+    }
+}

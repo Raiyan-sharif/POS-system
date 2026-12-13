@@ -1,0 +1,4 @@
+<resources>
+    <string name="feature_inventory_title">Inventory Ledger</string>
+    <string name="feature_inventory_subtitle">Stock movements, counts, transfers, and batch expiry</string>
+</resources>

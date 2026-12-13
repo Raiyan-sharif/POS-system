@@ -1,0 +1,4 @@
+<resources>
+    <string name="feature_auth_title">Staff PIN &amp; Sign In</string>
+    <string name="feature_auth_subtitle">Offline staff PIN lock and device registration</string>
+</resources>

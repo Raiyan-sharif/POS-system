@@ -1,0 +1,4 @@
+<resources>
+    <string name="feature_staff_title">Staff, Roles &amp; Shifts</string>
+    <string name="feature_staff_subtitle">Staff accounts, permissions, PINs, and cash register shifts</string>
+</resources>

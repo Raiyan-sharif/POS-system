@@ -1,0 +1,18 @@
+<resources>
+    <string name="app_name">SupperPOS</string>
+    <string name="nav_sell">বিক্রয়</string>
+    <string name="nav_products">পণ্য</string>
+    <string name="nav_reports">রিপোর্ট</string>
+    <string name="nav_more">আরও</string>
+    <string name="nav_dashboard">ড্যাশবোর্ড</string>
+    <string name="nav_inventory">ইনভেন্টরি</string>
+    <string name="nav_purchases">ক্রয়</string>
+    <string name="nav_customers">ক্রেতা</string>
+    <string name="nav_expenses">খরচ</string>
+    <string name="nav_staff">কর্মী</string>
+    <string name="nav_settings">সেটিংস</string>
+    <string name="nav_restaurant">রেস্তোরাঁ</string>
+    <string name="nav_auth">পিন ও লগইন</string>
+    <string name="nav_onboarding">দোকান সেটআপ</string>
+    <string name="more_hub_title">অন্যান্য মডিউল</string>
+</resources>
