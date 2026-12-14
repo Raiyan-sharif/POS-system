@@ -25,12 +25,20 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Run unit tests
         run: ./gradlew testDebugUnitTest --continue
-      - name: Upload Test Reports
+      - name: Publish Test Results Summary
+        uses: mikepenz/action-junit-report@v4
+        if: always()
+        with:
+          report_paths: '**/build/test-results/**/*.xml'
+          check_name: 'Unit Test Results'
+      - name: Upload Test Artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: test-reports
-          path: '**/build/reports/tests/'
+          name: unit-test-reports
+          path: |
+            **/build/reports/tests/
+            **/build/test-results/
 
   coverage:
     runs-on: ubuntu-latest
