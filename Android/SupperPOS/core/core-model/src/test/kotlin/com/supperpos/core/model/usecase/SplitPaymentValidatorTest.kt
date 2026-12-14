@@ -48,6 +48,29 @@ class SplitPaymentValidatorTest {
     }
 
     @Test
+    fun `validates mobile money providers bKash Nagad Rocket Upay with transaction refs`() {
+        val mobileMoneyMethods = listOf(
+            PaymentMethod.BKASH,
+            PaymentMethod.NAGAD,
+            PaymentMethod.ROCKET,
+            PaymentMethod.UPAY
+        )
+        val total = Money.fromMajor(400)
+
+        mobileMoneyMethods.forEachIndexed { idx, method ->
+            val res = SplitPaymentValidator.validate(
+                grandTotal = total,
+                payments = listOf(PaymentLineInput(method, total, "TXN-$idx")),
+                customer = null
+            )
+            assertTrue(res is SplitPaymentValidationResult.Valid)
+            val valid = res as SplitPaymentValidationResult.Valid
+            assertEquals(method, valid.settledPayments.first().method)
+            assertEquals("TXN-$idx", valid.settledPayments.first().transactionRef)
+        }
+    }
+
+    @Test
     fun `rejects due without customer, credit limit exceeded, and overpaid card`() {
         val noCust = SplitPaymentValidator.validate(
             grandTotal = Money.fromMajor(500),

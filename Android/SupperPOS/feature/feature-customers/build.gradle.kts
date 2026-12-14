@@ -11,4 +11,6 @@ dependencies {
     implementation(project(":core:core-datastore"))
     implementation(project(":core:core-printing"))
     testImplementation(project(":core:core-testing"))
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.turbine)
 }

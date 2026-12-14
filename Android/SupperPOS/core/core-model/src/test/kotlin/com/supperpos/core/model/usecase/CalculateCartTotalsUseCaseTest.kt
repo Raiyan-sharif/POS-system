@@ -39,17 +39,11 @@ class CalculateCartTotalsUseCaseTest {
             )
         )
 
-        // Item 1: 150.00 - 15.00 = 135.00; Item 2: 50.00 -> afterItemNet = 185.00 -> afterCartDisc = 175.00
         assertEquals(Money.fromMajor(200), result.subtotal)
         assertEquals(Money.fromMajor(15), result.itemDiscountTotal)
         assertEquals(Money.fromMajor(10), result.cartDiscountTotal)
-        // Line 1 cart share = 7.30, taxable = 127.70, 5% VAT = 6.39 (639)
-        // Line 2 cart share = 2.70, taxable = 47.30, 5% VAT = 2.37 (237)
-        // Total tax = 639 + 237 = 876 paisa (8.76)
         assertEquals(Money(876L), result.taxTotal)
-        // Service = 2% of 175.00 = 3.50 (350)
         assertEquals(Money(350L), result.serviceCharge)
-        // Unrounded = 175.00 + 8.76 + 3.50 = 187.26 -> rounds HALF_UP to 0.50 => 187.50 (+24 paisa)
         assertEquals(Money(24L), result.roundingDelta)
         assertEquals(Money(18750L), result.grandTotal)
     }
@@ -100,5 +94,18 @@ class CalculateCartTotalsUseCaseTest {
         )
         assertEquals(Money(50L), res.roundingDelta)
         assertEquals(Money(1100L), res.grandTotal)
+    }
+
+    @Test
+    fun `handles NONE rounding mode and percentage cart discounts`() {
+        val noRounding = CalculateCartTotalsUseCase.calculate(
+            CartCalculationRequest(
+                items = listOf(CartLineInput("1", Money(1025L), BigDecimal.ONE)),
+                cartDiscount = CartDiscountInput(DiscountType.PERCENTAGE, 1000L), // 10%
+                roundingMode = RoundingModeOption.NONE
+            )
+        )
+        assertEquals(Money.ZERO, noRounding.roundingDelta)
+        assertEquals(Money(922L), noRounding.grandTotal) // 1025 - 103 (10% half up) = 922
     }
 }
