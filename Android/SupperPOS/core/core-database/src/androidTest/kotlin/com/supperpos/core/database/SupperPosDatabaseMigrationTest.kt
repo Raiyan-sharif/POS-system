@@ -99,6 +99,35 @@ class SupperPosDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migrate3To4CreatesPromotionsTable() {
+        helper.createDatabase(TEST_DB, 3).close()
+
+        helper.runMigrationsAndValidate(
+            TEST_DB,
+            4,
+            true,
+            SupperPosDatabaseMigrations.MIGRATION_3_4
+        ).use { db ->
+            db.execSQL(
+                """
+                INSERT INTO promotions (
+                    id, businessId, branchId, name, ruleType, discountPercentBasisPoints,
+                    allowStacking, isActive, createdAt, updatedAt
+                ) VALUES (
+                    'p-1', 'biz-1', 'br-1', '10% Off', 'CATEGORY_PERCENT', 1000,
+                    0, 1, 3000, 3000
+                )
+                """.trimIndent()
+            )
+            db.query("SELECT name, ruleType FROM promotions WHERE id = 'p-1'").use { cursor ->
+                org.junit.Assert.assertTrue(cursor.moveToFirst())
+                org.junit.Assert.assertEquals("10% Off", cursor.getString(0))
+                org.junit.Assert.assertEquals("CATEGORY_PERCENT", cursor.getString(1))
+            }
+        }
+    }
+
     companion object {
         private const val TEST_DB = "supperpos-migration-test.db"
     }

@@ -20,6 +20,7 @@ import com.supperpos.core.data.repository.OfflineFirstExpenseRepository
 import com.supperpos.core.data.repository.OfflineFirstInventoryRepository
 import com.supperpos.core.data.repository.OfflineFirstOutboxRepository
 import com.supperpos.core.data.repository.OfflineFirstPrinterRepository
+import com.supperpos.core.data.repository.OfflineFirstPromotionRepository
 import com.supperpos.core.data.repository.OfflineFirstPurchaseRepository
 import com.supperpos.core.data.repository.OfflineFirstSalesRepository
 import com.supperpos.core.data.repository.OfflineFirstSettingRepository
@@ -27,6 +28,7 @@ import com.supperpos.core.data.repository.OfflineFirstShiftRepository
 import com.supperpos.core.data.repository.OfflineFirstStaffRepository
 import com.supperpos.core.data.repository.OutboxRepository
 import com.supperpos.core.data.repository.PrinterRepository
+import com.supperpos.core.data.repository.PromotionRepository
 import com.supperpos.core.data.repository.PurchaseRepository
 import com.supperpos.core.data.repository.SalesRepository
 import com.supperpos.core.data.repository.SampleDataSeeder
@@ -114,6 +116,10 @@ abstract class DataBindingsModule {
     @Binds
     @Singleton
     abstract fun bindRestaurantRepository(impl: OfflineFirstRestaurantRepository): RestaurantRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindPromotionRepository(impl: OfflineFirstPromotionRepository): PromotionRepository
 }
 
 @Module

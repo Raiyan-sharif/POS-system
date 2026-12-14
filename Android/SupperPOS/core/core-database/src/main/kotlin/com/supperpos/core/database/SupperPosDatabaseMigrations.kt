@@ -18,6 +18,47 @@ object SupperPosDatabaseMigrations {
         }
     }
 
+    val MIGRATION_3_4: Migration = object : Migration(3, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `promotions` (
+                    `id` TEXT NOT NULL,
+                    `businessId` TEXT NOT NULL,
+                    `branchId` TEXT NOT NULL,
+                    `name` TEXT NOT NULL,
+                    `ruleType` TEXT NOT NULL,
+                    `categoryId` TEXT,
+                    `productId` TEXT,
+                    `customerGroupId` TEXT,
+                    `minQty` REAL,
+                    `buyQty` INTEGER,
+                    `getFreeQty` INTEGER,
+                    `discountPercentBasisPoints` INTEGER,
+                    `fixedDiscountMinor` INTEGER,
+                    `specialPriceMinor` INTEGER,
+                    `minCartSpendMinor` INTEGER,
+                    `code` TEXT,
+                    `startHourOfDay` INTEGER,
+                    `endHourOfDay` INTEGER,
+                    `expiresAtMillis` INTEGER,
+                    `usageLimit` INTEGER,
+                    `usedCount` INTEGER NOT NULL DEFAULT 0,
+                    `allowStacking` INTEGER NOT NULL DEFAULT 0,
+                    `isActive` INTEGER NOT NULL DEFAULT 1,
+                    `createdAt` INTEGER NOT NULL,
+                    `updatedAt` INTEGER NOT NULL,
+                    PRIMARY KEY(`id`)
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_promotions_branchId` ON `promotions` (`branchId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_promotions_code` ON `promotions` (`code`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_promotions_ruleType` ON `promotions` (`ruleType`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_promotions_isActive` ON `promotions` (`isActive`)")
+        }
+    }
+
     private fun createRestaurantTablesAndModifiers(db: SupportSQLiteDatabase) {
         db.execSQL(
             """
@@ -119,5 +160,5 @@ object SupperPosDatabaseMigrations {
         )
     }
 
-    val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+    val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
 }
