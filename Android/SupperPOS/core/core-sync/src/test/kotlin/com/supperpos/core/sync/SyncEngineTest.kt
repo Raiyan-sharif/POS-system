@@ -194,8 +194,8 @@ class SyncEngineTest {
     @Test
     fun pullCursorAdvancesAfterSuccessfulPull() = runBlocking {
         val cloud = FakeCloudSyncRemoteDataSource(serverClockMillis = 1_700_000_100_000L)
-        val payload = """{"id":"p-pull-1","branchId":"br-1","nameEn":"Pulled Product","sku":"PULL-1",""" +
-            """"costPriceMinor":1000,"sellingPriceMinor":2000,"wholesalePriceMinor":2000,"mrpMinor":2000}"""
+        val payload = """{"id":"p-pull-1","branchId":"br-1","nameEn":"Pulled Product",""" +
+            """"sku":"PULL-1","costPriceMinor":1000,"sellingPriceMinor":2000,"wholesalePriceMinor":2000,"mrpMinor":2000}"""
         cloud.seedRemoteDocument("products", payload)
         val device = createDevice("d-cursor", "dev-cursor", "D01", cloud)
 
@@ -286,13 +286,17 @@ class SyncEngineTest {
         assertEquals(1, syncRes.data.conflictsDetected)
         val recordedConflicts = devA.conflictDao.allConflicts().filter { !it.resolved }
         assertEquals(1, recordedConflicts.size)
-        // Server keeps 8500 until manager chooses Keep Local
+        // Server keeps 8500 until manager chooses Keep Local or Keep Server
         assertEquals(8500L, devA.productDao.getProduct("p-1")?.product?.sellingPriceMinor)
 
         val conflictId = recordedConflicts.first().id
         devA.engine.resolveConflict(conflictId, keepLocal = true, note = "Use local price")
         assertTrue(devA.conflictDao.allConflicts().first().resolved)
         assertEquals(1, devA.outboxDao.getPendingCount())
+
+        // Test Keep Server path
+        devA.engine.resolveConflict(conflictId, keepLocal = false, note = "Use server price")
+        assertTrue(devA.conflictDao.allConflicts().first().resolved)
     }
 
     private suspend fun recordOfflineSale(
@@ -320,7 +324,7 @@ class SyncEngineTest {
         )
         device.outboxDao.enqueue(
             OutboxEntity(
-                id = outboxId,
+                id = outoutId(outboxId),
                 entityType = "stockMovements",
                 entityId = movementId,
                 operation = OutboxOperation.CREATE,
@@ -341,6 +345,8 @@ class SyncEngineTest {
             )
         )
     }
+
+    private fun outoutId(id: String) = id
 
     @Test
     fun twoDevicesSellOfflineAndConvergeToExactStockWithoutDuplicates() = runBlocking {

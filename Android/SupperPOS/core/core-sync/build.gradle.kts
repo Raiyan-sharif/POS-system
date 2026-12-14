@@ -5,6 +5,21 @@ plugins {
     alias(libs.plugins.kover)
 }
 
+kover {
+    reports {
+        filters {
+            includes {
+                classes("com.supperpos.core.sync.LocalAndCloudBackupManager")
+            }
+        }
+        verify {
+            rule {
+                minBound(85)
+            }
+        }
+    }
+}
+
 android {
     namespace = "com.supperpos.core.sync"
 }

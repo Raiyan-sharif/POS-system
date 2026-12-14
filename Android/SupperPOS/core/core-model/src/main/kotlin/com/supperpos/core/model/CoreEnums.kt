@@ -65,6 +65,7 @@ enum class PaymentMethod {
     BKASH,
     NAGAD,
     ROCKET,
+    UPAY,
     BANK_TRANSFER,
     DUE,
     STORE_CREDIT

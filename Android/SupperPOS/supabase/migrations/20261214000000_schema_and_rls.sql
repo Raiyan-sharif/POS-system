@@ -10,7 +10,36 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
--- 2. Master Data Tables (Upsert on conflict (id) do update allowed)
+-- 2. Server-side Custom Access Token Hook for JWT claims (business_id & user_role)
+-- Strictly reads from server-controlled staff_users table, ignoring client user_metadata
+CREATE OR REPLACE FUNCTION public.custom_access_token_hook(event jsonb)
+RETURNS jsonb AS $$
+DECLARE
+    claims jsonb;
+    user_biz text;
+    user_role_claim text;
+BEGIN
+    SELECT business_id::text, role_type
+    INTO user_biz, user_role_claim
+    FROM public.staff_users
+    WHERE auth_user_id = (event->>'user_id')::uuid;
+
+    claims := event->'claims';
+    IF user_biz IS NOT NULL THEN
+        claims := jsonb_set(claims, '{business_id}', to_jsonb(user_biz));
+        claims := jsonb_set(claims, '{user_role}', to_jsonb(COALESCE(user_role_claim, 'CASHIER')));
+    END IF;
+
+    event := jsonb_set(event, '{claims}', claims);
+    RETURN event;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = '';
+
+REVOKE EXECUTE ON FUNCTION public.custom_access_token_hook(jsonb) FROM authenticated, anon, public;
+GRANT EXECUTE ON FUNCTION public.custom_access_token_hook(jsonb) TO supabase_auth_admin;
+GRANT USAGE ON SCHEMA public TO supabase_auth_admin;
+
+-- 3. Master Data Tables
 CREATE TABLE IF NOT EXISTS businesses (
     id UUID PRIMARY KEY,
     name TEXT NOT NULL,
@@ -34,9 +63,88 @@ FOR EACH ROW EXECUTE FUNCTION set_server_updated_at();
 
 ALTER TABLE businesses ENABLE ROW LEVEL SECURITY;
 
+CREATE POLICY tenant_isolation_businesses ON businesses AS RESTRICTIVE FOR ALL TO authenticated
+USING ((auth.jwt() ->> 'business_id')::uuid = id)
+WITH CHECK ((auth.jwt() ->> 'business_id')::uuid = id);
+
 CREATE POLICY "Users can access their own business"
 ON businesses FOR ALL
-USING (auth.jwt() ->> 'business_id' = id::text);
+USING ((auth.jwt() ->> 'business_id')::uuid = id);
+
+
+CREATE TABLE IF NOT EXISTS staff_users (
+    id UUID PRIMARY KEY,
+    auth_user_id UUID UNIQUE,
+    business_id UUID NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+    branch_id UUID NOT NULL,
+    name TEXT NOT NULL,
+    role_type TEXT NOT NULL DEFAULT 'CASHIER',
+    is_active BOOLEAN DEFAULT TRUE,
+    is_deleted BOOLEAN DEFAULT FALSE,
+    updated_at BIGINT NOT NULL,
+    server_updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE staff_users ENABLE ROW LEVEL SECURITY;
+
+GRANT SELECT ON public.staff_users TO supabase_auth_admin;
+
+CREATE POLICY tenant_isolation_staff ON staff_users AS RESTRICTIVE FOR ALL TO authenticated
+USING ((auth.jwt() ->> 'business_id')::uuid = business_id)
+WITH CHECK ((auth.jwt() ->> 'business_id')::uuid = business_id);
+
+CREATE POLICY "Users read staff in business"
+ON staff_users FOR SELECT
+USING ((auth.jwt() ->> 'business_id')::uuid = business_id);
+
+CREATE POLICY "Managers edit staff in business"
+ON staff_users FOR INSERT
+WITH CHECK (
+    (auth.jwt() ->> 'business_id')::uuid = business_id AND
+    auth.jwt() ->> 'user_role' IN ('OWNER', 'MANAGER')
+);
+
+CREATE POLICY "Managers update staff in business"
+ON staff_users FOR UPDATE
+USING (
+    (auth.jwt() ->> 'business_id')::uuid = business_id AND
+    auth.jwt() ->> 'user_role' IN ('OWNER', 'MANAGER')
+);
+
+
+CREATE TABLE IF NOT EXISTS store_settings (
+    id UUID PRIMARY KEY,
+    business_id UUID NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+    branch_id UUID NOT NULL,
+    setting_key TEXT NOT NULL,
+    setting_value TEXT NOT NULL,
+    updated_at BIGINT NOT NULL,
+    server_updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE store_settings ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY tenant_isolation_settings ON store_settings AS RESTRICTIVE FOR ALL TO authenticated
+USING ((auth.jwt() ->> 'business_id')::uuid = business_id)
+WITH CHECK ((auth.jwt() ->> 'business_id')::uuid = business_id);
+
+CREATE POLICY "Users read store settings"
+ON store_settings FOR SELECT
+USING ((auth.jwt() ->> 'business_id')::uuid = business_id);
+
+CREATE POLICY "Only managers insert store settings"
+ON store_settings FOR INSERT
+WITH CHECK (
+    (auth.jwt() ->> 'business_id')::uuid = business_id AND
+    auth.jwt() ->> 'user_role' IN ('OWNER', 'MANAGER')
+);
+
+CREATE POLICY "Only managers update store settings"
+ON store_settings FOR UPDATE
+USING (
+    (auth.jwt() ->> 'business_id')::uuid = business_id AND
+    auth.jwt() ->> 'user_role' IN ('OWNER', 'MANAGER')
+);
 
 
 CREATE TABLE IF NOT EXISTS products (
@@ -75,9 +183,13 @@ FOR EACH ROW EXECUTE FUNCTION set_server_updated_at();
 
 ALTER TABLE products ENABLE ROW LEVEL SECURITY;
 
+CREATE POLICY tenant_isolation_products ON products AS RESTRICTIVE FOR ALL TO authenticated
+USING ((auth.jwt() ->> 'business_id')::uuid = business_id)
+WITH CHECK ((auth.jwt() ->> 'business_id')::uuid = business_id);
+
 CREATE POLICY "Users access business products"
 ON products FOR ALL
-USING (auth.jwt() ->> 'business_id' = business_id::text);
+USING ((auth.jwt() ->> 'business_id')::uuid = business_id);
 
 
 CREATE TABLE IF NOT EXISTS customers (
@@ -103,12 +215,16 @@ FOR EACH ROW EXECUTE FUNCTION set_server_updated_at();
 
 ALTER TABLE customers ENABLE ROW LEVEL SECURITY;
 
+CREATE POLICY tenant_isolation_customers ON customers AS RESTRICTIVE FOR ALL TO authenticated
+USING ((auth.jwt() ->> 'business_id')::uuid = business_id)
+WITH CHECK ((auth.jwt() ->> 'business_id')::uuid = business_id);
+
 CREATE POLICY "Users access business customers"
 ON customers FOR ALL
-USING (auth.jwt() ->> 'business_id' = business_id::text);
+USING ((auth.jwt() ->> 'business_id')::uuid = business_id);
 
 
--- 3. Insert-Only Transactional Tables (Sales, Payments, Stock Movements, Customer Ledger)
+-- 4. Append-Only Transactional Tables (ONLY SELECT and INSERT policies, NO UPDATE or DELETE policies)
 CREATE TABLE IF NOT EXISTS sales (
     id UUID PRIMARY KEY,
     business_id UUID NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
@@ -141,9 +257,46 @@ FOR EACH ROW EXECUTE FUNCTION set_server_updated_at();
 
 ALTER TABLE sales ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY "Users access business sales"
-ON sales FOR ALL
-USING (auth.jwt() ->> 'business_id' = business_id::text);
+CREATE POLICY tenant_isolation_sales ON sales AS RESTRICTIVE FOR ALL TO authenticated
+USING ((auth.jwt() ->> 'business_id')::uuid = business_id)
+WITH CHECK ((auth.jwt() ->> 'business_id')::uuid = business_id);
+
+CREATE POLICY "Users read sales in business"
+ON sales FOR SELECT
+USING ((auth.jwt() ->> 'business_id')::uuid = business_id);
+
+CREATE POLICY "Users insert sales in business"
+ON sales FOR INSERT
+WITH CHECK ((auth.jwt() ->> 'business_id')::uuid = business_id);
+
+
+CREATE TABLE IF NOT EXISTS sale_items (
+    id UUID PRIMARY KEY,
+    sale_id UUID NOT NULL REFERENCES sales(id) ON DELETE CASCADE,
+    business_id UUID NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+    branch_id UUID NOT NULL,
+    product_id UUID NOT NULL,
+    variant_id UUID,
+    batch_id UUID,
+    product_name TEXT NOT NULL,
+    quantity NUMERIC NOT NULL,
+    unit_price_minor BIGINT NOT NULL,
+    cost_price_minor BIGINT NOT NULL,
+    discount_minor BIGINT NOT NULL,
+    tax_minor BIGINT NOT NULL,
+    line_total_minor BIGINT NOT NULL,
+    created_at BIGINT NOT NULL,
+    server_updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE sale_items ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY tenant_isolation_sale_items ON sale_items AS RESTRICTIVE FOR ALL TO authenticated
+USING ((auth.jwt() ->> 'business_id')::uuid = business_id)
+WITH CHECK ((auth.jwt() ->> 'business_id')::uuid = business_id);
+
+CREATE POLICY "Users read sale items" ON sale_items FOR SELECT USING ((auth.jwt() ->> 'business_id')::uuid = business_id);
+CREATE POLICY "Users insert sale items" ON sale_items FOR INSERT WITH CHECK ((auth.jwt() ->> 'business_id')::uuid = business_id);
 
 
 CREATE TABLE IF NOT EXISTS sale_payments (
@@ -165,9 +318,53 @@ FOR EACH ROW EXECUTE FUNCTION set_server_updated_at();
 
 ALTER TABLE sale_payments ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY "Users access business payments"
-ON sale_payments FOR ALL
-USING (auth.jwt() ->> 'business_id' = business_id::text);
+CREATE POLICY tenant_isolation_payments ON sale_payments AS RESTRICTIVE FOR ALL TO authenticated
+USING ((auth.jwt() ->> 'business_id')::uuid = business_id)
+WITH CHECK ((auth.jwt() ->> 'business_id')::uuid = business_id);
+
+CREATE POLICY "Users read payments in business" ON sale_payments FOR SELECT USING ((auth.jwt() ->> 'business_id')::uuid = business_id);
+CREATE POLICY "Users insert payments in business" ON sale_payments FOR INSERT WITH CHECK ((auth.jwt() ->> 'business_id')::uuid = business_id);
+
+
+CREATE TABLE IF NOT EXISTS returns (
+    id UUID PRIMARY KEY,
+    business_id UUID NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+    branch_id UUID NOT NULL,
+    sale_id UUID NOT NULL REFERENCES sales(id) ON DELETE RESTRICT,
+    return_number TEXT NOT NULL,
+    refund_total_minor BIGINT NOT NULL,
+    refund_method TEXT NOT NULL,
+    reason TEXT DEFAULT '',
+    created_at BIGINT NOT NULL,
+    server_updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE returns ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_returns ON returns AS RESTRICTIVE FOR ALL TO authenticated
+USING ((auth.jwt() ->> 'business_id')::uuid = business_id)
+WITH CHECK ((auth.jwt() ->> 'business_id')::uuid = business_id);
+CREATE POLICY "Users read returns" ON returns FOR SELECT USING ((auth.jwt() ->> 'business_id')::uuid = business_id);
+CREATE POLICY "Users insert returns" ON returns FOR INSERT WITH CHECK ((auth.jwt() ->> 'business_id')::uuid = business_id);
+
+
+CREATE TABLE IF NOT EXISTS return_items (
+    id UUID PRIMARY KEY,
+    return_id UUID NOT NULL REFERENCES returns(id) ON DELETE CASCADE,
+    business_id UUID NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+    branch_id UUID NOT NULL,
+    sale_item_id UUID NOT NULL,
+    quantity NUMERIC NOT NULL,
+    refund_amount_minor BIGINT NOT NULL,
+    created_at BIGINT NOT NULL,
+    server_updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE return_items ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_return_items ON return_items AS RESTRICTIVE FOR ALL TO authenticated
+USING ((auth.jwt() ->> 'business_id')::uuid = business_id)
+WITH CHECK ((auth.jwt() ->> 'business_id')::uuid = business_id);
+CREATE POLICY "Users read return items" ON return_items FOR SELECT USING ((auth.jwt() ->> 'business_id')::uuid = business_id);
+CREATE POLICY "Users insert return items" ON return_items FOR INSERT WITH CHECK ((auth.jwt() ->> 'business_id')::uuid = business_id);
 
 
 CREATE TABLE IF NOT EXISTS stock_movements (
@@ -192,9 +389,12 @@ FOR EACH ROW EXECUTE FUNCTION set_server_updated_at();
 
 ALTER TABLE stock_movements ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY "Users access business stock movements"
-ON stock_movements FOR ALL
-USING (auth.jwt() ->> 'business_id' = business_id::text);
+CREATE POLICY tenant_isolation_stock ON stock_movements AS RESTRICTIVE FOR ALL TO authenticated
+USING ((auth.jwt() ->> 'business_id')::uuid = business_id)
+WITH CHECK ((auth.jwt() ->> 'business_id')::uuid = business_id);
+
+CREATE POLICY "Users read stock movements" ON stock_movements FOR SELECT USING ((auth.jwt() ->> 'business_id')::uuid = business_id);
+CREATE POLICY "Users insert stock movements" ON stock_movements FOR INSERT WITH CHECK ((auth.jwt() ->> 'business_id')::uuid = business_id);
 
 
 CREATE TABLE IF NOT EXISTS customer_ledger_entries (
@@ -217,6 +417,85 @@ FOR EACH ROW EXECUTE FUNCTION set_server_updated_at();
 
 ALTER TABLE customer_ledger_entries ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY "Users access business customer ledger"
-ON customer_ledger_entries FOR ALL
-USING (auth.jwt() ->> 'business_id' = business_id::text);
+CREATE POLICY tenant_isolation_customer_ledger ON customer_ledger_entries AS RESTRICTIVE FOR ALL TO authenticated
+USING ((auth.jwt() ->> 'business_id')::uuid = business_id)
+WITH CHECK ((auth.jwt() ->> 'business_id')::uuid = business_id);
+
+CREATE POLICY "Users read customer ledger" ON customer_ledger_entries FOR SELECT USING ((auth.jwt() ->> 'business_id')::uuid = business_id);
+CREATE POLICY "Users insert customer ledger" ON customer_ledger_entries FOR INSERT WITH CHECK ((auth.jwt() ->> 'business_id')::uuid = business_id);
+
+
+CREATE TABLE IF NOT EXISTS supplier_ledger_entries (
+    id UUID PRIMARY KEY,
+    supplier_id UUID NOT NULL,
+    business_id UUID NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+    branch_id UUID NOT NULL,
+    entry_type TEXT NOT NULL,
+    amount_minor BIGINT NOT NULL,
+    method TEXT,
+    reference_id TEXT DEFAULT '',
+    note TEXT DEFAULT '',
+    created_at BIGINT NOT NULL,
+    server_updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE supplier_ledger_entries ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_supplier_ledger ON supplier_ledger_entries AS RESTRICTIVE FOR ALL TO authenticated
+USING ((auth.jwt() ->> 'business_id')::uuid = business_id)
+WITH CHECK ((auth.jwt() ->> 'business_id')::uuid = business_id);
+CREATE POLICY "Users read supplier ledger" ON supplier_ledger_entries FOR SELECT USING ((auth.jwt() ->> 'business_id')::uuid = business_id);
+CREATE POLICY "Users insert supplier ledger" ON supplier_ledger_entries FOR INSERT WITH CHECK ((auth.jwt() ->> 'business_id')::uuid = business_id);
+
+
+CREATE TABLE IF NOT EXISTS cash_movements (
+    id UUID PRIMARY KEY,
+    business_id UUID NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+    branch_id UUID NOT NULL,
+    shift_id UUID NOT NULL,
+    type TEXT NOT NULL,
+    amount_minor BIGINT NOT NULL,
+    reason TEXT DEFAULT '',
+    created_at BIGINT NOT NULL,
+    server_updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE cash_movements ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_cash_movements ON cash_movements AS RESTRICTIVE FOR ALL TO authenticated
+USING ((auth.jwt() ->> 'business_id')::uuid = business_id)
+WITH CHECK ((auth.jwt() ->> 'business_id')::uuid = business_id);
+CREATE POLICY "Users read cash movements" ON cash_movements FOR SELECT USING ((auth.jwt() ->> 'business_id')::uuid = business_id);
+CREATE POLICY "Users insert cash movements" ON cash_movements FOR INSERT WITH CHECK ((auth.jwt() ->> 'business_id')::uuid = business_id);
+
+
+CREATE TABLE IF NOT EXISTS audit_logs (
+    id UUID PRIMARY KEY,
+    business_id UUID NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+    branch_id UUID NOT NULL,
+    user_id UUID NOT NULL,
+    device_id UUID NOT NULL,
+    action TEXT NOT NULL,
+    entity_type TEXT NOT NULL,
+    entity_id TEXT NOT NULL,
+    before_json TEXT,
+    after_json TEXT,
+    approved_by_user_id UUID,
+    created_at BIGINT NOT NULL,
+    server_updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE audit_logs ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY tenant_isolation_audit ON audit_logs AS RESTRICTIVE FOR ALL TO authenticated
+USING ((auth.jwt() ->> 'business_id')::uuid = business_id)
+WITH CHECK ((auth.jwt() ->> 'business_id')::uuid = business_id);
+
+CREATE POLICY "Managers read audit logs"
+ON audit_logs FOR SELECT
+USING (
+    (auth.jwt() ->> 'business_id')::uuid = business_id AND
+    auth.jwt() ->> 'user_role' IN ('OWNER', 'MANAGER')
+);
+
+CREATE POLICY "Users insert audit logs"
+ON audit_logs FOR INSERT
+WITH CHECK ((auth.jwt() ->> 'business_id')::uuid = business_id);

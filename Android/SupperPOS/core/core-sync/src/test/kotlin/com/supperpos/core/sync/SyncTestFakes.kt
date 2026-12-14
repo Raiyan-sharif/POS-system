@@ -441,6 +441,19 @@ class FakeCloudSyncRemoteDataSource(var serverClockMillis: Long = 1_700_000_010_
             val existing = collectionMap[mutation.entityId]?.doc
             val parsedObj = runCatching { json.parseToJsonElement(mutation.payloadJson).jsonObject }.getOrNull()
             val expectedBaseServer = parsedObj?.get("baseServerUpdatedAt")?.jsonPrimitive?.longOrNull
+            val appendOnlyTables = setOf(
+                "sales", "sale_items", "sale_payments", "returns", "stock_movements", "customer_ledger_entries"
+            )
+            val isAppendOnly = mutation.entityType in appendOnlyTables
+            if (isAppendOnly && existing != null) {
+                // PostgREST Prefer: resolution=ignore-duplicates (on conflict (id) do nothing)
+                return@map PushResultItem(
+                    outboxId = mutation.outboxId,
+                    entityId = mutation.entityId,
+                    success = true,
+                    serverUpdatedAt = existing.serverUpdatedAt
+                )
+            }
             if (isMasterConflict(mutation.entityType, existing, expectedBaseServer)) {
                 PushResultItem(
                     outboxId = mutation.outboxId,
