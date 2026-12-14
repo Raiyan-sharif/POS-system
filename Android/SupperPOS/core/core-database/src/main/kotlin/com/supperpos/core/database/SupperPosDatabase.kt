@@ -43,6 +43,7 @@ import com.supperpos.core.database.entity.OutboxEntity
 import com.supperpos.core.database.entity.PriceListEntity
 import com.supperpos.core.database.entity.PrinterEntity
 import com.supperpos.core.database.entity.ProductBarcodeEntity
+import com.supperpos.core.database.entity.PromotionEntity
 import com.supperpos.core.database.entity.ProductEntity
 import com.supperpos.core.database.entity.ProductFtsEntity
 import com.supperpos.core.database.entity.ProductVariantEntity
@@ -128,9 +129,10 @@ import com.supperpos.core.database.entity.UserEntity
         RestaurantTableEntity::class,
         MenuModifierEntity::class,
         RestaurantOrderEntity::class,
-        RestaurantOrderItemEntity::class
+        RestaurantOrderItemEntity::class,
+        PromotionEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 @TypeConverters(SupperPosConverters::class, SupperPosCatalogConverters::class)
@@ -143,6 +145,7 @@ abstract class SupperPosDatabase : RoomDatabase() {
     abstract fun outboxDao(): OutboxDao
     abstract fun auditLogDao(): AuditLogDao
     abstract fun syncConflictDao(): SyncConflictDao
+    abstract fun promotionDao(): com.supperpos.core.database.dao.PromotionDao
     abstract fun customerDao(): CustomerDao
     abstract fun shiftDao(): ShiftDao
     abstract fun salesDao(): SalesDao
