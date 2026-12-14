@@ -1,4 +1,11 @@
 <resources>
     <string name="feature_purchases_title">Purchases &amp; Suppliers</string>
     <string name="feature_purchases_subtitle">Purchase orders, GRN receiving, and supplier payments</string>
+    <string name="pur_tab_purchases">Purchases &amp; GRN</string>
+    <string name="pur_tab_suppliers">Suppliers</string>
+    <string name="pur_new_purchase">New Purchase / GRN</string>
+    <string name="pur_add_supplier">Add Supplier</string>
+    <string name="pur_pay_supplier">Pay Supplier</string>
+    <string name="pur_receive_grn">Receive Goods</string>
+    <string name="pur_return_goods">Return</string>
 </resources>

@@ -2,6 +2,8 @@ package com.supperpos.core.data.mapper
 
 import com.supperpos.core.common.Money
 import com.supperpos.core.database.dao.ProductWithStockRow
+import com.supperpos.core.database.dao.VariantWithStockRow
+import com.supperpos.core.database.entity.BrandEntity
 import com.supperpos.core.database.entity.CategoryEntity
 import com.supperpos.core.database.entity.ProductBarcodeEntity
 import com.supperpos.core.database.entity.ProductEntity
@@ -9,6 +11,7 @@ import com.supperpos.core.database.entity.ProductVariantEntity
 import com.supperpos.core.database.entity.SettingEntity
 import com.supperpos.core.database.entity.TaxRateEntity
 import com.supperpos.core.database.entity.UnitEntity
+import com.supperpos.core.model.Brand
 import com.supperpos.core.model.Category
 import com.supperpos.core.model.Product
 import com.supperpos.core.model.ProductBarcode
@@ -37,6 +40,31 @@ fun Category.toEntity(deviceId: String, userId: String): CategoryEntity = Catego
     nameEn = nameEn,
     nameBn = nameBn,
     sortOrder = sortOrder,
+    isActive = isActive,
+    createdAt = createdAt,
+    updatedAt = updatedAt,
+    syncStatus = syncStatus,
+    deviceId = deviceId,
+    createdBy = userId,
+    updatedBy = userId
+)
+
+fun BrandEntity.toDomain(): Brand = Brand(
+    id = id,
+    businessId = businessId,
+    branchId = branchId,
+    name = name,
+    isActive = isActive,
+    createdAt = createdAt,
+    updatedAt = updatedAt,
+    syncStatus = syncStatus
+)
+
+fun Brand.toEntity(branchId: String, deviceId: String, userId: String): BrandEntity = BrandEntity(
+    id = id,
+    businessId = businessId,
+    branchId = branchId.ifBlank { this.branchId },
+    name = name,
     isActive = isActive,
     createdAt = createdAt,
     updatedAt = updatedAt,
@@ -107,6 +135,8 @@ fun ProductWithStockRow.toDomain(): Product = Product(
     categoryId = product.categoryId,
     brandId = product.brandId,
     unitId = product.unitId,
+    purchaseUnitId = product.purchaseUnitId,
+    purchaseUnitConversion = product.purchaseUnitConversion,
     taxRateId = product.taxRateId,
     costPrice = Money(product.costPriceMinor),
     sellingPrice = Money(product.sellingPriceMinor),
@@ -136,6 +166,8 @@ fun Product.toEntity(deviceId: String, userId: String): ProductEntity = ProductE
     categoryId = categoryId,
     brandId = brandId,
     unitId = unitId,
+    purchaseUnitId = purchaseUnitId,
+    purchaseUnitConversion = purchaseUnitConversion,
     taxRateId = taxRateId,
     costPriceMinor = costPrice.minorUnits,
     sellingPriceMinor = sellingPrice.minorUnits,
@@ -156,7 +188,23 @@ fun Product.toEntity(deviceId: String, userId: String): ProductEntity = ProductE
     updatedBy = userId
 )
 
-fun ProductVariantEntity.toDomain(): ProductVariant = ProductVariant(
+fun VariantWithStockRow.toDomain(): ProductVariant = ProductVariant(
+    id = variant.id,
+    productId = variant.productId,
+    businessId = variant.businessId,
+    branchId = variant.branchId,
+    name = variant.name,
+    sku = variant.sku,
+    barcode = variant.barcode,
+    costPrice = Money(variant.costPriceMinor),
+    sellingPrice = Money(variant.sellingPriceMinor),
+    isActive = variant.isActive,
+    currentStock = currentStock ?: 0.0,
+    createdAt = variant.createdAt,
+    updatedAt = variant.updatedAt
+)
+
+fun ProductVariant.toEntity(deviceId: String, userId: String): ProductVariantEntity = ProductVariantEntity(
     id = id,
     productId = productId,
     businessId = businessId,
@@ -164,11 +212,23 @@ fun ProductVariantEntity.toDomain(): ProductVariant = ProductVariant(
     name = name,
     sku = sku,
     barcode = barcode,
-    costPrice = Money(costPriceMinor),
-    sellingPrice = Money(sellingPriceMinor),
+    costPriceMinor = costPrice.minorUnits,
+    sellingPriceMinor = sellingPrice.minorUnits,
     isActive = isActive,
     createdAt = createdAt,
-    updatedAt = updatedAt
+    updatedAt = updatedAt,
+    deviceId = deviceId,
+    createdBy = userId,
+    updatedBy = userId
+)
+
+fun ProductBarcodeEntity.toDomain(): ProductBarcode = ProductBarcode(
+    id = id,
+    productId = productId,
+    variantId = variantId,
+    businessId = businessId,
+    barcode = barcode,
+    createdAt = createdAt
 )
 
 fun ProductBarcode.toEntity(branchId: String, deviceId: String, userId: String, nowMillis: Long): ProductBarcodeEntity =

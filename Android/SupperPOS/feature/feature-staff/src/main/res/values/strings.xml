@@ -1,4 +1,24 @@
 <resources>
     <string name="feature_staff_title">Staff, Roles &amp; Shifts</string>
     <string name="feature_staff_subtitle">Staff accounts, permissions, PINs, and cash register shifts</string>
+    <string name="staff_signed_in_as">Signed in: %1$s (%2$s)</string>
+    <string name="staff_lock_now">Lock</string>
+    <string name="staff_add_button">Add Staff</string>
+    <string name="staff_new_role_button">New Role</string>
+    <string name="staff_add_title">Add Staff Member</string>
+    <string name="staff_edit_title">Edit Staff Member</string>
+    <string name="staff_name_label">Staff Name</string>
+    <string name="staff_phone_label">Phone (optional)</string>
+    <string name="staff_role_label">Role</string>
+    <string name="staff_pin_required">Offline PIN (4–6 digits)</string>
+    <string name="staff_pin_optional">New PIN (leave blank to keep current)</string>
+    <string name="staff_active_label">Active account</string>
+    <string name="staff_inactive_badge">Inactive</string>
+    <string name="staff_save">Save</string>
+    <string name="staff_cancel">Cancel</string>
+    <string name="staff_new_role_title">Create Custom Role</string>
+    <string name="staff_role_name_label">Role Name</string>
+    <string name="staff_max_discount_label">Max Discount (%)</string>
+    <string name="staff_roles_section">Roles &amp; Permissions</string>
+    <string name="staff_role_summary">%1$d permissions · Max discount %2$d%%</string>
 </resources>

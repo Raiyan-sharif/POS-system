@@ -1,4 +1,13 @@
 <resources>
     <string name="feature_inventory_title">Inventory Ledger</string>
     <string name="feature_inventory_subtitle">Stock movements, counts, transfers, and batch expiry</string>
+    <string name="inv_tab_stock">Stock</string>
+    <string name="inv_tab_movements">Movements</string>
+    <string name="inv_tab_batches">Batches</string>
+    <string name="inv_tab_counts">Stock Count</string>
+    <string name="inv_tab_transfers">Transfers</string>
+    <string name="inv_adjust_stock">Adjust Stock</string>
+    <string name="inv_new_count">New Stock Count</string>
+    <string name="inv_new_transfer">New Transfer</string>
+    <string name="inv_receive_transfer">Receive Transfer</string>
 </resources>

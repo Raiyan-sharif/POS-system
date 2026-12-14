@@ -2,6 +2,7 @@ package com.supperpos.core.data.repository
 
 import com.supperpos.core.model.AuditLog
 import com.supperpos.core.model.Branch
+import com.supperpos.core.model.Brand
 import com.supperpos.core.model.Business
 import com.supperpos.core.model.BusinessType
 import com.supperpos.core.model.Category
@@ -38,6 +39,7 @@ interface StaffRepository {
 
 interface CatalogRepository {
     fun observeCategories(branchId: String): Flow<List<Category>>
+    fun observeBrands(branchId: String): Flow<List<Brand>>
     fun observeUnits(branchId: String): Flow<List<UnitOfMeasure>>
     fun observeTaxRates(branchId: String): Flow<List<TaxRate>>
     fun observeProducts(branchId: String): Flow<List<Product>>
@@ -45,7 +47,10 @@ interface CatalogRepository {
     suspend fun searchProducts(branchId: String, query: String, limit: Int = 100): List<Product>
     suspend fun findProductByBarcode(branchId: String, barcode: String): Product?
     suspend fun getProduct(productId: String): Product?
+    suspend fun getBarcodesForProduct(productId: String): List<ProductBarcode>
     suspend fun saveCategory(category: Category, deviceId: String, userId: String)
+    suspend fun softDeleteCategory(categoryId: String, branchId: String, deviceId: String, userId: String)
+    suspend fun saveBrand(brand: Brand, branchId: String, deviceId: String, userId: String)
     suspend fun saveUnit(unit: UnitOfMeasure, branchId: String, deviceId: String, userId: String)
     suspend fun saveTaxRate(taxRate: TaxRate, branchId: String, deviceId: String, userId: String)
     suspend fun saveProduct(
@@ -53,8 +58,11 @@ interface CatalogRepository {
         additionalBarcodes: List<ProductBarcode> = emptyList(),
         initialStock: Double? = null,
         deviceId: String,
-        userId: String
+        userId: String,
+        replaceAdditionalBarcodes: Boolean = false
     )
+    suspend fun saveVariant(variant: ProductVariant, initialStock: Double? = null, deviceId: String, userId: String)
+    suspend fun softDeleteVariant(variantId: String, branchId: String, deviceId: String, userId: String)
     suspend fun softDeleteProduct(productId: String, branchId: String, deviceId: String, userId: String)
 }
 

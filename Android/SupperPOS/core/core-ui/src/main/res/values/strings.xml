@@ -1,0 +1,9 @@
+<resources>
+    <string name="pin_dots_description">PIN entered: %1$d digits</string>
+    <string name="pin_clear">Clear</string>
+    <string name="pin_backspace">Backspace</string>
+    <string name="manager_override_title">Manager Approval Required</string>
+    <string name="manager_pin_label">Manager / Owner PIN (4–6 digits)</string>
+    <string name="manager_override_approve">Approve</string>
+    <string name="action_cancel">Cancel</string>
+</resources>

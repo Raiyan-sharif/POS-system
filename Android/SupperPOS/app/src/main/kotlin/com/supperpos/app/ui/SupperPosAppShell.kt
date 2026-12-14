@@ -1,14 +1,22 @@
 package com.supperpos.app.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -21,6 +29,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -37,6 +46,7 @@ import com.supperpos.app.navigation.SecondaryDestination
 import com.supperpos.app.navigation.TopLevelDestination
 import com.supperpos.core.designsystem.component.SyncStatusBadge
 import com.supperpos.core.model.SyncConnectionState
+import com.supperpos.core.sync.FirstSyncProgress
 import com.supperpos.feature.auth.AUTH_ROUTE
 import com.supperpos.feature.auth.AuthScreen
 import com.supperpos.feature.customers.CUSTOMERS_ROUTE
@@ -64,12 +74,17 @@ import com.supperpos.feature.settings.SettingsScreen
 import com.supperpos.feature.staff.STAFF_ROUTE
 import com.supperpos.feature.staff.StaffScreen
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SupperPosAppShell(
     widthSizeClass: WindowWidthSizeClass,
     modifier: Modifier = Modifier,
-    navController: NavHostController = rememberNavController()
+    navController: NavHostController = rememberNavController(),
+    branchLabel: String? = null,
+    staffLabel: String? = null,
+    pendingSyncCount: Int = 0,
+    syncConnectionState: SyncConnectionState = SyncConnectionState.OFFLINE,
+    firstSyncProgress: FirstSyncProgress? = null,
+    onLockClick: (() -> Unit)? = null
 ) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
@@ -78,45 +93,22 @@ fun SupperPosAppShell(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.titleLarge
-                    )
-                },
-                actions = {
-                    SyncStatusBadge(
-                        state = SyncConnectionState.OFFLINE,
-                        pendingCount = 0,
-                        modifier = Modifier.padding(end = 12.dp)
-                    )
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                )
+            SupperPosTopBar(
+                branchLabel = branchLabel,
+                staffLabel = staffLabel,
+                pendingSyncCount = pendingSyncCount,
+                syncConnectionState = syncConnectionState,
+                onLockClick = onLockClick
             )
         },
         bottomBar = {
             if (!useNavRail) {
-                NavigationBar {
-                    TopLevelDestination.entries.forEach { destination ->
-                        val selected = currentDestination?.hierarchy?.any {
-                            it.route == destination.route
-                        } == true
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = { navigateToTopLevel(navController, destination.route) },
-                            icon = {
-                                Icon(
-                                    imageVector = destination.icon,
-                                    contentDescription = stringResource(destination.labelRes)
-                                )
-                            },
-                            label = { Text(stringResource(destination.labelRes)) }
-                        )
-                    }
-                }
+                SupperPosBottomBar(
+                    isSelected = { route ->
+                        currentDestination?.hierarchy?.any { it.route == route } == true
+                    },
+                    onNavigate = { route -> navigateToTopLevel(navController, route) }
+                )
             }
         }
     ) { innerPadding ->
@@ -133,7 +125,108 @@ fun SupperPosAppShell(
             }
             Box(modifier = Modifier.weight(1f).fillMaxSize()) {
                 SupperPosNavHost(navController = navController)
+                if (firstSyncProgress != null && !firstSyncProgress.masterDataReady) {
+                    FirstSyncProgressOverlay(progress = firstSyncProgress)
+                }
             }
+        }
+    }
+}
+
+@Composable
+private fun FirstSyncProgressOverlay(progress: FirstSyncProgress) {
+    Box(
+        modifier = Modifier.fillMaxSize().padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(stringResource(R.string.first_sync_title), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    stringResource(
+                        R.string.first_sync_progress,
+                        progress.completedCollections,
+                        progress.totalCollections,
+                        progress.currentCollection
+                    ),
+                    style = MaterialTheme.typography.bodySmall
+                )
+                val fraction = if (progress.totalCollections > 0) {
+                    progress.completedCollections.toFloat() / progress.totalCollections.toFloat()
+                } else {
+                    0f
+                }
+                LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SupperPosTopBar(
+    branchLabel: String?,
+    staffLabel: String?,
+    pendingSyncCount: Int,
+    syncConnectionState: SyncConnectionState,
+    onLockClick: (() -> Unit)?
+) {
+    TopAppBar(
+        title = {
+            Column {
+                Text(
+                    text = stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.titleLarge
+                )
+                if (!branchLabel.isNullOrBlank() || !staffLabel.isNullOrBlank()) {
+                    val subtitle = listOfNotNull(branchLabel, staffLabel).joinToString(" · ")
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        },
+        actions = {
+            SyncStatusBadge(
+                state = syncConnectionState,
+                pendingCount = pendingSyncCount,
+                modifier = Modifier.padding(end = 6.dp)
+            )
+            if (onLockClick != null) {
+                IconButton(onClick = onLockClick) {
+                    Icon(
+                        imageVector = Icons.Default.Lock,
+                        contentDescription = stringResource(R.string.action_lock_pos)
+                    )
+                }
+            }
+        },
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        )
+    )
+}
+
+@Composable
+private fun SupperPosBottomBar(isSelected: (String) -> Boolean, onNavigate: (String) -> Unit) {
+    NavigationBar {
+        TopLevelDestination.entries.forEach { destination ->
+            NavigationBarItem(
+                selected = isSelected(destination.route),
+                onClick = { onNavigate(destination.route) },
+                icon = {
+                    Icon(
+                        imageVector = destination.icon,
+                        contentDescription = stringResource(destination.labelRes)
+                    )
+                },
+                label = { Text(stringResource(destination.labelRes)) }
+            )
         }
     }
 }

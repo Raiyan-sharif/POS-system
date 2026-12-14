@@ -1,4 +1,24 @@
 <resources>
     <string name="feature_staff_title">কর্মী, ভূমিকা ও শিফট</string>
     <string name="feature_staff_subtitle">কর্মী অ্যাকাউন্ট, অনুমতি, পিন এবং ক্যাশ শিফট পরিচালনা</string>
+    <string name="staff_signed_in_as">লগইন: %1$s (%2$s)</string>
+    <string name="staff_lock_now">লক</string>
+    <string name="staff_add_button">কর্মী যোগ করুন</string>
+    <string name="staff_new_role_button">নতুন ভূমিকা</string>
+    <string name="staff_add_title">নতুন কর্মী যোগ করুন</string>
+    <string name="staff_edit_title">কর্মী সম্পাদনা</string>
+    <string name="staff_name_label">কর্মীর নাম</string>
+    <string name="staff_phone_label">ফোন (ঐচ্ছিক)</string>
+    <string name="staff_role_label">ভূমিকা</string>
+    <string name="staff_pin_required">অফলাইন পিন (৪–৬ সংখ্যা)</string>
+    <string name="staff_pin_optional">নতুন পিন (আগেরটি রাখতে খালি রাখুন)</string>
+    <string name="staff_active_label">সক্রিয় অ্যাকাউন্ট</string>
+    <string name="staff_inactive_badge">নিষ্ক্রিয়</string>
+    <string name="staff_save">সংরক্ষণ</string>
+    <string name="staff_cancel">বাতিল</string>
+    <string name="staff_new_role_title">কাস্টম ভূমিকা তৈরি করুন</string>
+    <string name="staff_role_name_label">ভূমিকার নাম</string>
+    <string name="staff_max_discount_label">সর্বোচ্চ ছাড় (%)</string>
+    <string name="staff_roles_section">ভূমিকা ও অনুমতি</string>
+    <string name="staff_role_summary">%1$dটি অনুমতি · সর্বোচ্চ ছাড় %2$d%%</string>
 </resources>

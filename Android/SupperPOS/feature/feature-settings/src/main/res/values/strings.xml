@@ -1,4 +1,35 @@
 <resources>
     <string name="feature_settings_title">Settings</string>
     <string name="feature_settings_subtitle">Store info, printers, tax rules, sync status, and backup</string>
+    <string name="settings_receipt_prefs_title">Receipt &amp; Auto-Print</string>
+    <string name="settings_receipt_header">Receipt Header</string>
+    <string name="settings_receipt_footer">Receipt Footer</string>
+    <string name="settings_auto_print">Auto-print receipt after completing sale</string>
+    <string name="settings_receipt_copies">Receipt copies</string>
+    <string name="settings_save_prefs">Save Receipt Settings</string>
+    <string name="settings_printers_title">Thermal Printers</string>
+    <string name="settings_add_printer">Add Printer</string>
+    <string name="settings_scan_printers">Discover BT / USB</string>
+    <string name="settings_grant_bt">Grant Bluetooth Permission</string>
+    <string name="settings_test_print">Test Print</string>
+    <string name="settings_open_drawer">Open Drawer</string>
+    <string name="settings_set_default">Set Default</string>
+    <string name="settings_print_queue_title">Print Queue</string>
+    <string name="settings_clear_completed">Clear Done</string>
+    <string name="settings_retry">Retry</string>
+    <string name="settings_sync_title">Cloud Sync &amp; Conflicts</string>
+    <string name="settings_sync_now">Sync Now</string>
+    <string name="settings_wifi_only_sync">Sync only on Wi-Fi</string>
+    <string name="settings_pending_items">Pending outbox items: %1$d</string>
+    <string name="settings_last_sync">Last synced: %1$s</string>
+    <string name="settings_never_synced">Never</string>
+    <string name="settings_conflicts_title">Sync Conflicts (%1$d)</string>
+    <string name="settings_keep_server">Keep Server</string>
+    <string name="settings_keep_local">Keep Local</string>
+    <string name="settings_backup_title">Encrypted Backup &amp; Restore</string>
+    <string name="settings_create_local_backup">Create Local Backup</string>
+    <string name="settings_upload_cloud_backup">Upload Cloud Backup</string>
+    <string name="settings_restore_latest_backup">Restore Latest Local</string>
+    <string name="settings_local_backups_count">Local encrypted backups: %1$d (keeps last 7)</string>
+    <string name="settings_cloud_backups_count">Cloud backups available: %1$d</string>
 </resources>

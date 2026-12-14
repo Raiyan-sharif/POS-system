@@ -33,6 +33,9 @@ interface CatalogMetadataDao {
     @Query("SELECT * FROM brands WHERE branchId = :branchId AND isDeleted = 0 ORDER BY name ASC")
     fun observeBrands(branchId: String): Flow<List<BrandEntity>>
 
+    @Query("SELECT * FROM brands WHERE id = :id AND isDeleted = 0")
+    suspend fun getBrand(id: String): BrandEntity?
+
     @Upsert
     suspend fun upsertUnit(unit: UnitEntity)
 
@@ -41,6 +44,9 @@ interface CatalogMetadataDao {
 
     @Query("SELECT * FROM units WHERE branchId = :branchId AND isDeleted = 0 ORDER BY name ASC")
     fun observeUnits(branchId: String): Flow<List<UnitEntity>>
+
+    @Query("SELECT * FROM units WHERE id = :id AND isDeleted = 0")
+    suspend fun getUnit(id: String): UnitEntity?
 
     @Upsert
     suspend fun upsertTaxRate(taxRate: TaxRateEntity)

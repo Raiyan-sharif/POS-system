@@ -1,4 +1,10 @@
 <resources>
     <string name="feature_customers_title">ক্রেতা ও বাকি খাতা</string>
     <string name="feature_customers_subtitle">বাকির হিসাব, কিস্তি আদায় এবং লয়্যালটি পয়েন্ট</string>
+    <string name="cust_add_customer">নতুন ক্রেতা</string>
+    <string name="cust_add_group">গ্রুপ যোগ</string>
+    <string name="cust_collect_due">বাকি আদায়</string>
+    <string name="cust_send_reminder">তাগাদা পাঠান</string>
+    <string name="cust_share_statement">স্টেটমেন্ট PDF</string>
+    <string name="cust_loyalty">লয়্যালটি</string>
 </resources>

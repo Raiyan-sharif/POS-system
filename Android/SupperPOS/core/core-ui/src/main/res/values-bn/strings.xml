@@ -1,0 +1,9 @@
+<resources>
+    <string name="pin_dots_description">পিন প্রবেশ: %1$d সংখ্যা</string>
+    <string name="pin_clear">মুছুন</string>
+    <string name="pin_backspace">পিছনে</string>
+    <string name="manager_override_title">ম্যানেজারের অনুমোদন প্রয়োজন</string>
+    <string name="manager_pin_label">ম্যানেজার / মালিকের পিন (৪–৬ সংখ্যা)</string>
+    <string name="manager_override_approve">অনুমোদন</string>
+    <string name="action_cancel">বাতিল</string>
+</resources>

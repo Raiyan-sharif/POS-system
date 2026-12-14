@@ -1,0 +1,21 @@
+{
+  "name": "supperpos-functions",
+  "version": "1.0.0",
+  "description": "Cloud Functions for SupperPOS multi-branch sync, device registration, and daily aggregation",
+  "scripts": {
+    "build": "tsc",
+    "serve": "firebase emulators:start --only functions,firestore"
+  },
+  "engines": {
+    "node": "20"
+  },
+  "main": "lib/index.js",
+  "dependencies": {
+    "firebase-admin": "^13.0.0",
+    "firebase-functions": "^6.1.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2"
+  },
+  "private": true
+}

@@ -1,0 +1,290 @@
+package com.supperpos.core.sync
+
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.supperpos.core.common.AppResult
+import com.supperpos.core.database.entity.OutboxEntity
+import com.supperpos.core.database.entity.ProductEntity
+import com.supperpos.core.database.entity.StockMovementEntity
+import com.supperpos.core.database.entity.StockSummaryEntity
+import com.supperpos.core.model.OutboxOperation
+import com.supperpos.core.model.StockMovementType
+import com.supperpos.core.model.SyncStatus
+import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class SyncEngineTest {
+
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
+    private class DeviceHarness(
+        val name: String,
+        val outboxDao: FakeOutboxDao,
+        val conflictDao: FakeSyncConflictDao,
+        val stockDao: FakeStockLedgerDao,
+        val productDao: FakeProductDao,
+        val prefs: com.supperpos.core.datastore.AppPreferencesDataSource,
+        val network: FakeNetworkStateProvider,
+        val timeProvider: FakeTimeProvider,
+        val engine: SyncEngine
+    )
+
+    private fun createDevice(
+        name: String,
+        deviceId: String,
+        deviceCode: String,
+        cloud: FakeCloudSyncRemoteDataSource,
+        initialTimeMillis: Long = 1_700_000_000_000L
+    ): DeviceHarness {
+        val dataStoreFile = File(tempFolder.newFolder("ds-$name"), "prefs.preferences_pb")
+        val dataStore = PreferenceDataStoreFactory.create(
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+            produceFile = { dataStoreFile }
+        )
+        val prefs = com.supperpos.core.datastore.AppPreferencesDataSource(dataStore)
+        runBlocking {
+            prefs.setSessionContext("biz-1", "br-1", deviceId, deviceCode)
+            prefs.setCurrentUser("user-1")
+        }
+        val outboxDao = FakeOutboxDao()
+        val conflictDao = FakeSyncConflictDao()
+        val stockDao = FakeStockLedgerDao()
+        val productDao = FakeProductDao(stockDao)
+        val catalogDao = FakeCatalogMetadataDao()
+        val customerDao = FakeCustomerDao()
+        val supplierDao = FakePurchaseAndSupplierDao()
+        val network = FakeNetworkStateProvider(online = true, unmetered = true)
+        val time = FakeTimeProvider(initialTimeMillis)
+        val applier = SyncPullApplier(
+            productDao = productDao,
+            catalogMetadataDao = catalogDao,
+            stockLedgerDao = stockDao,
+            customerDao = customerDao,
+            purchaseAndSupplierDao = supplierDao,
+            syncConflictDao = conflictDao,
+            outboxDao = outboxDao
+        )
+        val engine = SyncEngine(
+            outboxDao = outboxDao,
+            syncConflictDao = conflictDao,
+            pullApplier = applier,
+            remoteDataSource = cloud,
+            preferencesDataSource = prefs,
+            networkMonitor = network,
+            transactionRunner = ImmediateTransactionRunner(),
+            timeProvider = time
+        )
+        return DeviceHarness(name, outboxDao, conflictDao, stockDao, productDao, prefs, network, time, engine)
+    }
+
+    @Test
+    fun pushRetriesTransientFailureAndAvoidsDuplicatePushOnRetry() = runBlocking {
+        val cloud = FakeCloudSyncRemoteDataSource()
+        val device = createDevice("d1", "dev-1", "D01", cloud)
+        val outboxItem = OutboxEntity(
+            id = "ob-1",
+            entityType = "sales",
+            entityId = "sale-1",
+            operation = OutboxOperation.CREATE,
+            payloadJson = """{"branchId":"br-1","invoiceNumber":"DHK1-D01-261214-0001","grandTotalMinor":50000}""",
+            createdAt = 1_700_000_000_100L
+        )
+        device.outboxDao.enqueue(outboxItem)
+
+        cloud.failNextPushError = "503 Temporary Unavailable"
+        val firstRes = device.engine.syncNow()
+        assertTrue(firstRes is AppResult.Success)
+        assertEquals(1, device.outboxDao.getPendingCount())
+        assertEquals(1, device.outboxDao.allItems().first().attempts)
+
+        val secondRes = device.engine.syncNow() as AppResult.Success
+        assertEquals(1, secondRes.data.pushedCount)
+        assertEquals(0, device.outboxDao.getPendingCount())
+        assertEquals(1, cloud.store["sales"]?.size)
+    }
+
+    @Test
+    fun masterDataConflictLogsConflictWithClockSkewAndResolvesKeepLocalOrKeepServer() = runBlocking {
+        val cloud = FakeCloudSyncRemoteDataSource(serverClockMillis = 1_700_000_500_000L)
+        val devA = createDevice("devA", "d-a", "D01", cloud, initialTimeMillis = 1_700_000_000_000L)
+        val devB = createDevice("devB", "d-b", "D02", cloud, initialTimeMillis = 1_700_000_000_200L)
+
+        // Device B pushes initial product and later edits price on server
+        devB.outboxDao.enqueue(
+            OutboxEntity(
+                id = "ob-b1",
+                entityType = "products",
+                entityId = "p-1",
+                operation = OutboxOperation.UPDATE,
+                payloadJson = """{"branchId":"br-1","name":"Miniket Rice","sku":"RICE-1","sellingPriceMinor":8500}""",
+                createdAt = 1_700_000_001_000L
+            )
+        )
+        devB.engine.syncNow()
+
+        // Device A edits the same product offline while holding PENDING local edit
+        devA.productDao.upsertProduct(
+            ProductEntity(
+                id = "p-1",
+                businessId = "biz-1",
+                branchId = "br-1",
+                nameEn = "Miniket Rice",
+                sku = "RICE-1",
+                costPriceMinor = 6500L,
+                sellingPriceMinor = 9000L,
+                wholesalePriceMinor = 8800L,
+                mrpMinor = 9500L,
+                createdAt = 1_700_000_000_000L,
+                updatedAt = 1_700_000_002_000L,
+                syncStatus = SyncStatus.PENDING
+            )
+        )
+
+        val syncRes = devA.engine.syncNow() as AppResult.Success
+        assertEquals(1, syncRes.data.conflictsDetected)
+        val recordedConflicts = devA.conflictDao.allConflicts().filter { !it.resolved }
+        assertEquals(1, recordedConflicts.size)
+        // Server keeps 8500 until manager chooses Keep Local
+        assertEquals(8500L, devA.productDao.getProduct("p-1")?.product?.sellingPriceMinor)
+
+        val conflictId = recordedConflicts.first().id
+        devA.engine.resolveConflict(conflictId, keepLocal = true, note = "Use local price")
+        assertTrue(devA.conflictDao.allConflicts().first().resolved)
+        assertEquals(1, devA.outboxDao.getPendingCount())
+    }
+
+    private suspend fun recordOfflineSale(
+        device: DeviceHarness,
+        outboxId: String,
+        movementId: String,
+        qtyDelta: Double,
+        invoice: String,
+        timestampMillis: Long,
+        expectedRemainingStock: Double
+    ) {
+        device.stockDao.insertMovement(
+            StockMovementEntity(
+                id = movementId,
+                businessId = "biz-1",
+                branchId = "br-1",
+                productId = "p-rice",
+                type = StockMovementType.SALE,
+                quantityDelta = qtyDelta,
+                unitCostMinor = 6500L,
+                referenceId = invoice,
+                createdAt = timestampMillis,
+                updatedAt = timestampMillis
+            )
+        )
+        device.outboxDao.enqueue(
+            OutboxEntity(
+                id = outboxId,
+                entityType = "stockMovements",
+                entityId = movementId,
+                operation = OutboxOperation.CREATE,
+                payloadJson = """{"branchId":"br-1","productId":"p-rice","type":"SALE",""" +
+                    """"quantityDelta":$qtyDelta,"referenceId":"$invoice"}""",
+                createdAt = timestampMillis
+            )
+        )
+        device.stockDao.upsertSummary(
+            StockSummaryEntity(
+                "br-1_p-rice_base",
+                "biz-1",
+                "br-1",
+                "p-rice",
+                null,
+                expectedRemainingStock,
+                timestampMillis
+            )
+        )
+    }
+
+    @Test
+    fun twoDevicesSellOfflineAndConvergeToExactStockWithoutDuplicates() = runBlocking {
+        val cloud = FakeCloudSyncRemoteDataSource()
+        val devA = createDevice("devA", "d-a", "D01", cloud)
+        val devB = createDevice("devB", "d-b", "D02", cloud)
+
+        // Seed shared opening stock of 20.0 units synced to cloud and both devices
+        val openingMovement = """{"branchId":"br-1","productId":"p-rice",""" +
+            """"type":"OPENING","quantityDelta":20.0,"reason":"Opening"}"""
+        devA.outboxDao.enqueue(
+            OutboxEntity(
+                "ob-open",
+                "stockMovements",
+                "mv-open",
+                OutboxOperation.CREATE,
+                openingMovement,
+                createdAt = 1_000L
+            )
+        )
+        devA.stockDao.insertMovement(
+            StockMovementEntity(
+                id = "mv-open",
+                businessId = "biz-1",
+                branchId = "br-1",
+                productId = "p-rice",
+                type = StockMovementType.OPENING,
+                quantityDelta = 20.0,
+                unitCostMinor = 6500L,
+                reason = "Opening",
+                createdAt = 1_000L,
+                updatedAt = 1_000L,
+                syncStatus = SyncStatus.SYNCED
+            )
+        )
+        devA.engine.syncNow()
+        devB.engine.syncNow()
+        assertEquals(20.0, devB.stockDao.calculateStockFromLedger("br-1", "p-rice"), 0.001)
+
+        // Both devices go offline and sell the same product independently
+        devA.network.setConnectivity(online = false)
+        devB.network.setConnectivity(online = false)
+
+        recordOfflineSale(devA, "ob-mv-a", "mv-sale-a", -3.0, "DHK1-D01-261214-0001", 2_000L, 17.0)
+        recordOfflineSale(devB, "ob-mv-b", "mv-sale-b", -5.0, "DHK1-D02-261214-0001", 2_500L, 15.0)
+
+        assertTrue(devA.engine.syncNow() is AppResult.Error)
+        assertTrue(devB.engine.syncNow() is AppResult.Error)
+
+        // Both devices come back online and sync
+        devA.network.setConnectivity(online = true)
+        devB.network.setConnectivity(online = true)
+
+        devA.engine.syncNow()
+        devB.engine.syncNow()
+        devA.engine.syncNow() // Device A pulls Device B's sale movement
+
+        assertEquals(0, devA.outboxDao.getPendingCount())
+        assertEquals(0, devB.outboxDao.getPendingCount())
+        assertEquals(3, cloud.store["stockMovements"]?.size)
+        assertEquals(12.0, devA.stockDao.calculateStockFromLedger("br-1", "p-rice"), 0.001)
+        assertEquals(12.0, devB.stockDao.calculateStockFromLedger("br-1", "p-rice"), 0.001)
+        assertEquals(12.0, devA.stockDao.summaries["br-1_p-rice_base"]?.currentStock ?: 0.0, 0.001)
+        assertEquals(12.0, devB.stockDao.summaries["br-1_p-rice_base"]?.currentStock ?: 0.0, 0.001)
+    }
+
+    @Test
+    fun wifiOnlySyncBlocksOnMeteredAndRunsOnUnmetered() = runBlocking {
+        val cloud = FakeCloudSyncRemoteDataSource()
+        val dev = createDevice("d-wifi", "d-1", "D01", cloud)
+        dev.prefs.setSyncMetadata(wifiOnlySync = true)
+        dev.network.setConnectivity(online = true, unmetered = false)
+
+        val blocked = dev.engine.syncNow()
+        assertTrue(blocked is AppResult.Error)
+
+        dev.network.setConnectivity(online = true, unmetered = true)
+        val ok = dev.engine.syncNow()
+        assertTrue(ok is AppResult.Success)
+    }
+}

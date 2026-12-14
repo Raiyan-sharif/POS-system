@@ -32,3 +32,44 @@
 - **Decision:** Wrap `RoomDatabase.withTransaction` behind a `TransactionRunner` interface injected into offline-first repositories, writing entity rows, stock ledger movements, and `outbox` rows atomically.
 - **Reason:** Guarantees crash-safe local writes + sync outbox consistency in production while keeping repository business-logic unit tests fast and framework-free on the JVM.
 
+## ADR-009: `OfflineCapableAuthRemoteDataSource` & PBKDF2 PIN Hashing
+- **Decision:** Keep business and device registration behind the `AuthRemoteDataSource` interface with `OfflineCapableAuthRemoteDataSource` returning deterministic local fallback IDs and device code `D01` when Firebase (`google-services.json`) is absent, and hash staff 4–6 digit PINs locally with `PBKDF2WithHmacSHA256` and a 16-byte random salt (`PinHasher`).
+- **Reason:** Allows end-to-end onboarding, multi-role staff setup, offline PIN switching, and automated UI/unit tests to run without requiring external Firebase credentials in local dev/CI while keeping Firebase Auth/Firestore plug-in ready.
+
+## ADR-010: Dependency-Free OpenXML XLSX/CSV Codec & Code 128 PDF Labels
+- **Decision:** Implement `ProductSpreadsheetCodec` using standard `java.util.zip` + `javax.xml.parsers` instead of Apache POI, and implement `Code128Encoder` + Android `PdfDocument` in `:core:core-printing` for A4 and 58 mm barcode label sheets.
+- **Reason:** Avoids heavyweight POI transitive dependencies, reflection issues, and R8/minSdk bloat while executing fast offline on Android devices and pure JVM unit tests.
+
+## ADR-011: Room Schema v2 Purchase Unit Conversion & Hilt UI Test Host
+- **Decision:** Bump `SupperPosDatabase` from v1 to v2 via `SupperPosDatabaseMigrations.MIGRATION_1_2` (`purchaseUnitId`, `purchaseUnitConversion`) with a MigrationTestHelper verification test, and configure `HiltTestRunner` + debug `HiltTestActivity` for `:app` shell navigation UI tests.
+- **Reason:** Preserves existing v1 databases while enabling box-to-piece unit conversions, and allows Compose navigation tests to host Hilt-injected feature screens cleanly.
+
+## ADR-012: Proportional Tax Adjustment on Cart Discounts & Active Cart Persistence
+- **Decision:** Adjust `CalculateCartTotalsUseCase` exclusive VAT proportionally when a cart-level discount or coupon reduces the net taxable base (so a 100% cart discount produces zero tax and zero total), and persist the live checkout cart to `held_carts` using a sentinel label `__ACTIVE_CART__` rather than adding a separate table.
+- **Reason:** Avoids requiring a Room schema bump during Phase 5 while guaranteeing process-death survival for active carts alongside multi-cart hold/resume.
+
+## ADR-013: Process-Wide `preferencesDataStore` Property Delegate
+- **Decision:** Expose `supperpos_prefs` via `private val Context.supperPosDataStore by preferencesDataStore(name = "supperpos_prefs")` in `DatastoreModule`.
+- **Reason:** Prevents `IllegalStateException: There are multiple DataStores active for the same file` when Hilt spins up fresh `SingletonComponent` graphs across multiple `@HiltAndroidTest` methods in the same instrumentation process.
+
+## ADR-014: Bangla Rasterized Thermal Printing & Non-Blocking `PrintQueueManager`
+- **Decision:** Support a per-printer `printAsImage` option (`ReceiptBitmapRenderer`) that renders `ReceiptDocument` (including Bangla `StaticLayout` text and Code 128 barcodes) to a 384 px (58 mm) or 576 px (80 mm) monochrome bitmap wrapped in ESC/POS `GS v 0` raster commands, alongside standard UTF-8 ESC/POS commands (`EscPosEncoder`). Queue all print and cash drawer jobs through an in-memory asynchronous `PrintQueueManager` with exponential retry backoff and manual retry.
+- **Reason:** Most low-cost POS thermal printers sold in Bangladesh lack resident Bengali Unicode codepages, so rasterization guarantees accurate Bangla receipts. Decoupling transport I/O from checkout completion ensures a slow, powered-off, or disconnected printer never blocks or rolls back an offline POS sale.
+
+## ADR-015: Derived Financial Balances & Weighted-Average Cost on GRN
+- **Decision:** Compute supplier payable balances (`openingBalanceMinor + SUM(supplier_ledger_entries.amountMinor)`) via Room SQL join (`SupplierWithBalanceRow`) symmetrically with `CustomerWithDueRow`, split `InventoryOpsDao` (stock counts and branch transfers) from `StockLedgerDao` to keep DAO interfaces concise, and recalculate `Product.costPriceMinor` atomically inside `OfflineFirstPurchaseRepository` during GRN receiving using `BigDecimal` weighted-average (or last-cost) arithmetic.
+- **Reason:** Deriving customer/supplier balances from append-only ledger rows avoids overwrite conflicts during multi-device offline sync, while updating weighted-average product cost atomically on GRN guarantees subsequent sales and Phase 9 P&L reports use accurate COGS.
+
+## ADR-016: Idempotent Outbox Sync, Keystore AES-GCM Backups & Worker EntryPoints
+- **Decision:** Keep `SyncWorker` and `DailyBackupWorker` injected via a Hilt `@EntryPoint` (`SyncWorkerEntryPoint`) rather than adding `androidx.hilt:hilt-work` and disabling `WorkManagerInitializer`; serialize `SyncEngine.syncNow()` with a `Mutex` using client outbox UUID idempotency + clock-skew-adjusted master-data conflict logging (`sync_conflicts`); encrypt daily local JSON snapshots using Android Keystore AES-256-GCM (`AndroidKeystoreBackupCipher`) and prune old local backups beyond 7 files; and store multi-branch daily sales aggregates (`dailyBranchSummaries`) via Firebase Cloud Functions (`functions/src/index.ts`) isolated behind `firebase/firestore.rules`.
+- **Reason:** Avoids custom `Configuration.Provider` manifest conflicts across instrumented tests, guarantees crash-safe idempotent retries and conflict-free stock ledger merging across offline devices, protects offline local backups without deprecated libraries, and isolates multi-tenant cloud writes cleanly behind `SyncRemoteDataSource`.
+
+## ADR-017: Native Compose Canvas Charts & Dedicated `ReportsSalesDao`
+- **Decision:** Split offline date-range reporting SQL queries into a dedicated `ReportsSalesDao` (keeping `SalesDao` concise for transactional checkout), reuse `ProductSpreadsheetCodec` (`writeCsv`/`writeXlsx`) + paginated `ReportPdfWriter` (`PdfDocument` + `FileProvider`) for report exports, and render Dashboard 7/30-day bar charts and breakdown bars directly using Jetpack Compose `Canvas` and Material 3 indicators rather than adding external charting dependencies.
+- **Reason:** Avoids Room schema changes and Detekt interface bloat while guaranteeing 100% deterministic offline chart/export rendering and zero external charting API churn or R8 overhead.
+
+
+
+
+
+

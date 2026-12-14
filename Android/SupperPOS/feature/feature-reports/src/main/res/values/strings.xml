@@ -1,4 +1,11 @@
 <resources>
     <string name="feature_reports_title">Reports &amp; Analytics</string>
     <string name="feature_reports_subtitle">Offline sales, profit &amp; loss, stock, VAT, and shift reports</string>
+    <string name="reports_export_pdf">PDF</string>
+    <string name="reports_export_csv">CSV</string>
+    <string name="reports_export_xlsx">XLSX</string>
+    <string name="reports_all_branches">All Branches</string>
+    <string name="reports_all_staff">All Staff</string>
+    <string name="reports_all_categories">All Categories</string>
+    <string name="reports_empty_rows">No records match the selected filters</string>
 </resources>

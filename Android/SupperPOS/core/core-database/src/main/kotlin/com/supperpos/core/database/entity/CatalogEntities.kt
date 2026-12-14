@@ -135,6 +135,8 @@ data class ProductEntity(
     val categoryId: String? = null,
     val brandId: String? = null,
     val unitId: String? = null,
+    val purchaseUnitId: String? = null,
+    val purchaseUnitConversion: Double = 1.0,
     val taxRateId: String? = null,
     val costPriceMinor: Long,
     val sellingPriceMinor: Long,

@@ -5,9 +5,18 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import com.supperpos.core.database.dao.AuditLogDao
 import com.supperpos.core.database.dao.CatalogMetadataDao
+import com.supperpos.core.database.dao.CustomerDao
+import com.supperpos.core.database.dao.ExpenseDao
+import com.supperpos.core.database.dao.HeldCartDao
+import com.supperpos.core.database.dao.InventoryOpsDao
 import com.supperpos.core.database.dao.OrganizationDao
 import com.supperpos.core.database.dao.OutboxDao
+import com.supperpos.core.database.dao.PrinterDao
 import com.supperpos.core.database.dao.ProductDao
+import com.supperpos.core.database.dao.PurchaseAndSupplierDao
+import com.supperpos.core.database.dao.ReportsSalesDao
+import com.supperpos.core.database.dao.SalesDao
+import com.supperpos.core.database.dao.ShiftDao
 import com.supperpos.core.database.dao.StockLedgerDao
 import com.supperpos.core.database.dao.SyncConflictDao
 import com.supperpos.core.database.entity.AuditLogEntity
@@ -112,7 +121,7 @@ import com.supperpos.core.database.entity.UserEntity
         SyncCursorEntity::class,
         AuditLogEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 @TypeConverters(SupperPosConverters::class, SupperPosCatalogConverters::class)
@@ -121,9 +130,18 @@ abstract class SupperPosDatabase : RoomDatabase() {
     abstract fun catalogMetadataDao(): CatalogMetadataDao
     abstract fun productDao(): ProductDao
     abstract fun stockLedgerDao(): StockLedgerDao
+    abstract fun inventoryOpsDao(): InventoryOpsDao
     abstract fun outboxDao(): OutboxDao
     abstract fun auditLogDao(): AuditLogDao
     abstract fun syncConflictDao(): SyncConflictDao
+    abstract fun customerDao(): CustomerDao
+    abstract fun shiftDao(): ShiftDao
+    abstract fun salesDao(): SalesDao
+    abstract fun reportsSalesDao(): ReportsSalesDao
+    abstract fun heldCartDao(): HeldCartDao
+    abstract fun printerDao(): PrinterDao
+    abstract fun purchaseAndSupplierDao(): PurchaseAndSupplierDao
+    abstract fun expenseDao(): ExpenseDao
 
     companion object {
         const val DATABASE_NAME = "supperpos.db"

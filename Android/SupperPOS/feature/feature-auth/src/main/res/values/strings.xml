@@ -1,4 +1,6 @@
 <resources>
     <string name="feature_auth_title">Staff PIN &amp; Sign In</string>
     <string name="feature_auth_subtitle">Offline staff PIN lock and device registration</string>
+    <string name="auth_select_staff">Select Staff Member</string>
+    <string name="auth_unlock_button">Unlock POS</string>
 </resources>

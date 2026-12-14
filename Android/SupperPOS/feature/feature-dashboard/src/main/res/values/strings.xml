@@ -1,4 +1,24 @@
 <resources>
     <string name="feature_dashboard_title">Dashboard</string>
     <string name="feature_dashboard_subtitle">Daily sales summary, profit, cash drawer, and stock alerts</string>
+    <string name="dashboard_kpi_sales">Today\'s Sales</string>
+    <string name="dashboard_kpi_bills">Bills</string>
+    <string name="dashboard_kpi_avg_bill">Average Bill</string>
+    <string name="dashboard_kpi_gross_profit">Gross Profit</string>
+    <string name="dashboard_kpi_cash_drawer">Cash in Drawer</string>
+    <string name="dashboard_kpi_due_given">Due Given</string>
+    <string name="dashboard_kpi_due_collected">Due Collected</string>
+    <string name="dashboard_sales_trend">Sales Trend</string>
+    <string name="dashboard_trend_total">Last %1$d days total: %2$s</string>
+    <string name="dashboard_top_products">Top 5 Products (7 Days)</string>
+    <string name="dashboard_by_payment">Sales by Payment Method (Today)</string>
+    <string name="dashboard_by_hour">Sales by Hour (Today)</string>
+    <string name="dashboard_no_data">No sales recorded in this period</string>
+    <string name="dashboard_alerts_title">Store Alerts</string>
+    <string name="dashboard_alert_low_stock">Low stock items: %1$d</string>
+    <string name="dashboard_alert_expiring">Expiring within 30 days: %1$d</string>
+    <string name="dashboard_alert_pending_sync">Pending sync outbox: %1$d</string>
+    <string name="dashboard_alert_unpaid_suppliers">Unpaid supplier accounts: %1$d</string>
+    <string name="dashboard_alert_high_due">Customers with high Baki due: %1$d</string>
+    <string name="dashboard_multibranch_title">Multi-Branch Summary (Today)</string>
 </resources>

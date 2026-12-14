@@ -39,6 +39,37 @@ class SupperPosDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migrate1To2PreservesProductsAndSetsDefaultPurchaseUnitConversion() {
+        helper.createDatabase(TEST_DB, 1).use { db ->
+            db.execSQL(
+                """
+                INSERT INTO products (
+                    id, businessId, branchId, nameEn, nameBn, sku, primaryBarcode,
+                    costPriceMinor, sellingPriceMinor, wholesalePriceMinor, mrpMinor,
+                    trackStock, trackBatchExpiry, lowStockAlertLevel, isActive,
+                    createdAt, updatedAt, version, isDeleted, syncStatus,
+                    deviceId, createdBy, updatedBy
+                ) VALUES (
+                    'prod-1', 'biz-1', 'br-1', 'Fresh Milk 1L', '', 'MILK-1L', '8900001',
+                    7500, 9000, 8500, 9000,
+                    1, 0, 5.0, 1,
+                    1000, 1000, 1, 0, 'PENDING',
+                    'dev-1', 'usr-1', 'usr-1'
+                )
+                """.trimIndent()
+            )
+        }
+
+        helper.runMigrationsAndValidate(TEST_DB, 2, true, SupperPosDatabaseMigrations.MIGRATION_1_2).use { db ->
+            db.query("SELECT purchaseUnitId, purchaseUnitConversion FROM products WHERE id = 'prod-1'").use { cursor ->
+                org.junit.Assert.assertTrue(cursor.moveToFirst())
+                org.junit.Assert.assertTrue(cursor.isNull(0))
+                org.junit.Assert.assertEquals(1.0, cursor.getDouble(1), 0.0001)
+            }
+        }
+    }
+
     companion object {
         private const val TEST_DB = "supperpos-migration-test.db"
     }

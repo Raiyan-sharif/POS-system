@@ -1,4 +1,6 @@
 <resources>
     <string name="feature_expenses_title">খরচের হিসাব</string>
     <string name="feature_expenses_subtitle">সঠিক লাভ-ক্ষতির জন্য দোকানের দৈনিক খরচ লিপিবদ্ধ করুন</string>
+    <string name="exp_add_expense">খরচ যোগ করুন</string>
+    <string name="exp_add_category">ক্যাটাগরি যোগ</string>
 </resources>

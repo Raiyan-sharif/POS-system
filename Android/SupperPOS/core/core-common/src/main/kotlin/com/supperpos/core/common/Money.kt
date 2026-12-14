@@ -50,5 +50,12 @@ value class Money(val minorUnits: Long) : Comparable<Money> {
         }
 
         fun fromMajor(majorUnits: Long): Money = Money(Math.multiplyExact(majorUnits, MINOR_UNITS_PER_MAJOR))
+
+        fun parseMajorOrNull(raw: String): Money? {
+            val cleaned = raw.trim().replace(",", "")
+            return cleaned.takeIf { it.isNotEmpty() }
+                ?.toBigDecimalOrNull()
+                ?.let { runCatching { fromMajor(it) }.getOrNull() }
+        }
     }
 }

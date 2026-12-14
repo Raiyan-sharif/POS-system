@@ -1,4 +1,10 @@
 <resources>
     <string name="feature_customers_title">Customers &amp; Baki Khata</string>
     <string name="feature_customers_subtitle">Customer due ledger, payments, and loyalty points</string>
+    <string name="cust_add_customer">Add Customer</string>
+    <string name="cust_add_group">Add Group</string>
+    <string name="cust_collect_due">Collect Due</string>
+    <string name="cust_send_reminder">Due Reminder</string>
+    <string name="cust_share_statement">Share PDF Statement</string>
+    <string name="cust_loyalty">Loyalty</string>
 </resources>

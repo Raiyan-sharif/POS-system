@@ -18,6 +18,7 @@ data class Category(
 data class Brand(
     val id: String,
     val businessId: String,
+    val branchId: String = "",
     val name: String,
     val isActive: Boolean = true,
     val createdAt: Long,
@@ -57,6 +58,8 @@ data class Product(
     val categoryId: String? = null,
     val brandId: String? = null,
     val unitId: String? = null,
+    val purchaseUnitId: String? = null,
+    val purchaseUnitConversion: Double = 1.0,
     val taxRateId: String? = null,
     val costPrice: Money,
     val sellingPrice: Money,
@@ -86,6 +89,7 @@ data class ProductVariant(
     val costPrice: Money,
     val sellingPrice: Money,
     val isActive: Boolean = true,
+    val currentStock: Double = 0.0,
     val createdAt: Long,
     val updatedAt: Long
 )

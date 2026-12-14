@@ -1,4 +1,24 @@
 <resources>
     <string name="feature_dashboard_title">ড্যাশবোর্ড</string>
     <string name="feature_dashboard_subtitle">আজকের বিক্রি, লাভ, ক্যাশ ড্রয়ার এবং স্টক সতর্কতা</string>
+    <string name="dashboard_kpi_sales">আজকের বিক্রি</string>
+    <string name="dashboard_kpi_bills">বিল সংখ্যা</string>
+    <string name="dashboard_kpi_avg_bill">গড় বিল</string>
+    <string name="dashboard_kpi_gross_profit">মোট লাভ</string>
+    <string name="dashboard_kpi_cash_drawer">ড্রয়ারে নগদ</string>
+    <string name="dashboard_kpi_due_given">বাকি দেওয়া</string>
+    <string name="dashboard_kpi_due_collected">বাকি আদায়</string>
+    <string name="dashboard_sales_trend">বিক্রির ধারা</string>
+    <string name="dashboard_trend_total">শেষ %1$d দিনে মোট: %2$s</string>
+    <string name="dashboard_top_products">শীর্ষ ৫ পণ্য (৭ দিন)</string>
+    <string name="dashboard_by_payment">পেমেন্ট পদ্ধতি অনুযায়ী বিক্রি (আজ)</string>
+    <string name="dashboard_by_hour">ঘণ্টা অনুযায়ী বিক্রি (আজ)</string>
+    <string name="dashboard_no_data">এই সময়ে কোনো বিক্রি নেই</string>
+    <string name="dashboard_alerts_title">দোকান সতর্কতা</string>
+    <string name="dashboard_alert_low_stock">কম স্টক পণ্য: %1$d</string>
+    <string name="dashboard_alert_expiring">৩০ দিনের মধ্যে মেয়াদোত্তীর্ণ: %1$d</string>
+    <string name="dashboard_alert_pending_sync">সিঙ্ক বাকি আছে: %1$d</string>
+    <string name="dashboard_alert_unpaid_suppliers">বকেয়া সরবরাহকারী: %1$d</string>
+    <string name="dashboard_alert_high_due">বেশি বাকি ক্রেতা: %1$d</string>
+    <string name="dashboard_multibranch_title">মাল্টি-ব্রাঞ্চ সারাংশ (আজ)</string>
 </resources>

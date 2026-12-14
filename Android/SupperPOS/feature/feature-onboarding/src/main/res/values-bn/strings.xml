@@ -1,4 +1,27 @@
 <resources>
     <string name="feature_onboarding_title">দোকান সেটআপ</string>
     <string name="feature_onboarding_subtitle">ব্যবসার ধরন, মুদ্রা, ভ্যাট এবং প্রথম শাখা সেটআপ করুন</string>
+    <string name="onboarding_step_label">ধাপ %1$d / %2$d</string>
+    <string name="onboarding_business_name">দোকান / ব্যবসার নাম</string>
+    <string name="onboarding_owner_name">মালিকের নাম</string>
+    <string name="onboarding_phone">মোবাইল নম্বর (বাংলাদেশ)</string>
+    <string name="onboarding_send_otp">OTP পাঠান</string>
+    <string name="onboarding_otp_code">OTP কোড</string>
+    <string name="onboarding_verify_otp">যাচাই</string>
+    <string name="onboarding_branch_name">শাখার নাম</string>
+    <string name="onboarding_branch_code">শাখা কোড</string>
+    <string name="onboarding_email_optional">ইমেইল (ঐচ্ছিক)</string>
+    <string name="onboarding_password_optional">পাসওয়ার্ড (ঐচ্ছিক)</string>
+    <string name="onboarding_business_type">ব্যবসার ধরন</string>
+    <string name="onboarding_currency">মুদ্রার প্রতীক</string>
+    <string name="onboarding_bangla_digits">বাংলা সংখ্যা ব্যবহার করুন (০১২৩)</string>
+    <string name="onboarding_receipt_header">রসিদের শিরোনাম</string>
+    <string name="onboarding_receipt_footer">রসিদের নিচের লেখা</string>
+    <string name="onboarding_owner_pin">মালিকের অফলাইন পিন (৪–৬ সংখ্যা)</string>
+    <string name="onboarding_confirm_pin">পিন নিশ্চিত করুন</string>
+    <string name="onboarding_load_samples">নমুনা পণ্য লোড করুন</string>
+    <string name="onboarding_load_samples_hint">আপনার ব্যবসার ধরন অনুযায়ী পণ্য ও স্টক যোগ হবে</string>
+    <string name="onboarding_back">পিছনে</string>
+    <string name="onboarding_next">পরবর্তী</string>
+    <string name="onboarding_finish">সেটআপ সম্পন্ন করুন</string>
 </resources>

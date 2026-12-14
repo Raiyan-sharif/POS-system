@@ -1,4 +1,35 @@
 <resources>
     <string name="feature_settings_title">সেটিংস</string>
     <string name="feature_settings_subtitle">দোকানের তথ্য, প্রিন্টার, ভ্যাট, সিঙ্ক এবং ব্যাকআপ</string>
+    <string name="settings_receipt_prefs_title">রসিদ ও অটো-প্রিন্ট</string>
+    <string name="settings_receipt_header">রসিদ হেডার</string>
+    <string name="settings_receipt_footer">রসিদ ফুটার</string>
+    <string name="settings_auto_print">বিক্রির পর স্বয়ংক্রিয়ভাবে রসিদ প্রিন্ট করুন</string>
+    <string name="settings_receipt_copies">রসিদের কপি সংখ্যা</string>
+    <string name="settings_save_prefs">রসিদ সেটিংস সংরক্ষণ করুন</string>
+    <string name="settings_printers_title">থার্মাল প্রিন্টার</string>
+    <string name="settings_add_printer">প্রিন্টার যোগ করুন</string>
+    <string name="settings_scan_printers">ব্লুটুথ / ইউএসবি খুঁজুন</string>
+    <string name="settings_grant_bt">ব্লুটুথ অনুমতি দিন</string>
+    <string name="settings_test_print">টেস্ট প্রিন্ট</string>
+    <string name="settings_open_drawer">ক্যাশ ড্রয়ার খুলুন</string>
+    <string name="settings_set_default">ডিফল্ট করুন</string>
+    <string name="settings_print_queue_title">প্রিন্ট কিউ</string>
+    <string name="settings_clear_completed">সম্পন্নগুলো মুছুন</string>
+    <string name="settings_retry">পুনরায় চেষ্টা</string>
+    <string name="settings_sync_title">ক্লাউড সিঙ্ক ও কনফ্লিক্ট</string>
+    <string name="settings_sync_now">এখনই সিঙ্ক করুন</string>
+    <string name="settings_wifi_only_sync">শুধুমাত্র ওয়াই-ফাইতে সিঙ্ক করুন</string>
+    <string name="settings_pending_items">পেন্ডিং আউটবক্স আইটেম: %1$d</string>
+    <string name="settings_last_sync">সর্বশেষ সিঙ্ক: %1$s</string>
+    <string name="settings_never_synced">কখনো না</string>
+    <string name="settings_conflicts_title">সিঙ্ক কনফ্লিক্ট (%1$d)</string>
+    <string name="settings_keep_server">সার্ভার রাখুন</string>
+    <string name="settings_keep_local">লোকাল রাখুন</string>
+    <string name="settings_backup_title">এনক্রিপ্টেড ব্যাকআপ ও রিস্টোর</string>
+    <string name="settings_create_local_backup">লোকাল ব্যাকআপ তৈরি করুন</string>
+    <string name="settings_upload_cloud_backup">ক্লাউড ব্যাকআপ আপলোড</string>
+    <string name="settings_restore_latest_backup">সর্বশেষ লোকাল রিস্টোর</string>
+    <string name="settings_local_backups_count">লোকাল ব্যাকআপ: %1$d (সর্বশেষ ৭টি সংরক্ষিত)</string>
+    <string name="settings_cloud_backups_count">ক্লাউড ব্যাকআপ: %1$d</string>
 </resources>

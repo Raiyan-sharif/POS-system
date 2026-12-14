@@ -1,4 +1,13 @@
 <resources>
     <string name="feature_inventory_title">ইনভেন্টরি লেজার</string>
     <string name="feature_inventory_subtitle">স্টক মুভমেন্ট, গণনা, ট্রান্সফার এবং মেয়াদোত্তীর্ণ ট্র্যাকিং</string>
+    <string name="inv_tab_stock">স্টক</string>
+    <string name="inv_tab_movements">মুভমেন্ট</string>
+    <string name="inv_tab_batches">ব্যাচ ও মেয়াদ</string>
+    <string name="inv_tab_counts">স্টক গণনা</string>
+    <string name="inv_tab_transfers">ট্রান্সফার</string>
+    <string name="inv_adjust_stock">স্টক সমন্বয়</string>
+    <string name="inv_new_count">নতুন স্টক গণনা</string>
+    <string name="inv_new_transfer">নতুন ট্রান্সফার</string>
+    <string name="inv_receive_transfer">ট্রান্সফার গ্রহণ</string>
 </resources>

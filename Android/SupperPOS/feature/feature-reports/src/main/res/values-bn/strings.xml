@@ -1,4 +1,11 @@
 <resources>
     <string name="feature_reports_title">রিপোর্ট ও বিশ্লেষণ</string>
     <string name="feature_reports_subtitle">অফলাইন বিক্রয়, লাভ-ক্ষতি, স্টক, ভ্যাট এবং শিফট রিপোর্ট</string>
+    <string name="reports_export_pdf">পিডিএফ</string>
+    <string name="reports_export_csv">সিএসভি</string>
+    <string name="reports_export_xlsx">এক্সএলএসএক্স</string>
+    <string name="reports_all_branches">সব ব্রাঞ্চ</string>
+    <string name="reports_all_staff">সব কর্মী</string>
+    <string name="reports_all_categories">সব ক্যাটাগরি</string>
+    <string name="reports_empty_rows">নির্বাচিত ফিল্টারে কোনো তথ্য পাওয়া যায়নি</string>
 </resources>

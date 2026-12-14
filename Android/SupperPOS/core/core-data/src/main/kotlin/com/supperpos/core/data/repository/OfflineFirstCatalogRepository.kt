@@ -1,7 +1,6 @@
 package com.supperpos.core.data.repository
 
 import com.supperpos.core.common.TimeProvider
-import com.supperpos.core.common.UuidV7
 import com.supperpos.core.data.TransactionRunner
 import com.supperpos.core.data.mapper.toDomain
 import com.supperpos.core.data.mapper.toEntity
@@ -9,14 +8,12 @@ import com.supperpos.core.database.dao.CatalogMetadataDao
 import com.supperpos.core.database.dao.OutboxDao
 import com.supperpos.core.database.dao.ProductDao
 import com.supperpos.core.database.dao.StockLedgerDao
-import com.supperpos.core.database.entity.StockMovementEntity
-import com.supperpos.core.database.entity.StockSummaryEntity
+import com.supperpos.core.model.Brand
 import com.supperpos.core.model.Category
 import com.supperpos.core.model.OutboxOperation
 import com.supperpos.core.model.Product
 import com.supperpos.core.model.ProductBarcode
 import com.supperpos.core.model.ProductVariant
-import com.supperpos.core.model.StockMovementType
 import com.supperpos.core.model.SyncStatus
 import com.supperpos.core.model.TaxRate
 import com.supperpos.core.model.UnitOfMeasure
@@ -37,6 +34,9 @@ class OfflineFirstCatalogRepository @Inject constructor(
     override fun observeCategories(branchId: String): Flow<List<Category>> =
         catalogMetadataDao.observeCategories(branchId).map { list -> list.map { it.toDomain() } }
 
+    override fun observeBrands(branchId: String): Flow<List<Brand>> =
+        catalogMetadataDao.observeBrands(branchId).map { list -> list.map { it.toDomain() } }
+
     override fun observeUnits(branchId: String): Flow<List<UnitOfMeasure>> =
         catalogMetadataDao.observeUnits(branchId).map { list -> list.map { it.toDomain() } }
 
@@ -47,7 +47,7 @@ class OfflineFirstCatalogRepository @Inject constructor(
         productDao.observeProducts(branchId).map { list -> list.map { it.toDomain() } }
 
     override fun observeVariants(productId: String): Flow<List<ProductVariant>> =
-        productDao.observeVariants(productId).map { list -> list.map { it.toDomain() } }
+        productDao.observeVariantsWithStock(productId).map { list -> list.map { it.toDomain() } }
 
     override suspend fun searchProducts(branchId: String, query: String, limit: Int): List<Product> {
         val ftsQuery = OutboxPayloadHelper.buildFtsPrefixQuery(query)
@@ -61,6 +61,9 @@ class OfflineFirstCatalogRepository @Inject constructor(
         productDao.findByBarcode(branchId, barcode.trim())?.toDomain()
 
     override suspend fun getProduct(productId: String): Product? = productDao.getProduct(productId)?.toDomain()
+
+    override suspend fun getBarcodesForProduct(productId: String): List<ProductBarcode> =
+        productDao.getBarcodesForProduct(productId).map { it.toDomain() }
 
     override suspend fun saveCategory(category: Category, deviceId: String, userId: String) {
         val now = timeProvider.nowMillis()
@@ -82,16 +85,64 @@ class OfflineFirstCatalogRepository @Inject constructor(
         }
     }
 
+    override suspend fun softDeleteCategory(categoryId: String, branchId: String, deviceId: String, userId: String) {
+        val now = timeProvider.nowMillis()
+        transactionRunner.runInTransaction {
+            val existing = catalogMetadataDao.getCategory(categoryId) ?: return@runInTransaction
+            val tombstoned = existing.copy(
+                isDeleted = true,
+                isActive = false,
+                version = existing.version + 1L,
+                updatedAt = now,
+                syncStatus = SyncStatus.PENDING,
+                updatedBy = userId,
+                deviceId = deviceId
+            )
+            catalogMetadataDao.upsertCategory(tombstoned)
+            outboxDao.enqueue(
+                OutboxPayloadHelper.createOutboxEntry(
+                    entityType = "categories",
+                    entityId = categoryId,
+                    operation = OutboxOperation.DELETE,
+                    nowMillis = now,
+                    fields = mapOf("branchId" to branchId, "isDeleted" to "true")
+                )
+            )
+        }
+    }
+
+    override suspend fun saveBrand(brand: Brand, branchId: String, deviceId: String, userId: String) {
+        val now = timeProvider.nowMillis()
+        transactionRunner.runInTransaction {
+            val existing = catalogMetadataDao.getBrand(brand.id)
+            val operation = if (existing == null) OutboxOperation.CREATE else OutboxOperation.UPDATE
+            val entity = brand.copy(updatedAt = now, syncStatus = SyncStatus.PENDING)
+                .toEntity(branchId, deviceId, userId)
+            catalogMetadataDao.upsertBrand(entity)
+            outboxDao.enqueue(
+                OutboxPayloadHelper.createOutboxEntry(
+                    entityType = "brands",
+                    entityId = entity.id,
+                    operation = operation,
+                    nowMillis = now,
+                    fields = mapOf("name" to entity.name)
+                )
+            )
+        }
+    }
+
     override suspend fun saveUnit(unit: UnitOfMeasure, branchId: String, deviceId: String, userId: String) {
         val now = timeProvider.nowMillis()
         transactionRunner.runInTransaction {
+            val existing = catalogMetadataDao.getUnit(unit.id)
+            val operation = if (existing == null) OutboxOperation.CREATE else OutboxOperation.UPDATE
             val entity = unit.copy(updatedAt = now).toEntity(branchId, deviceId, userId)
             catalogMetadataDao.upsertUnit(entity)
             outboxDao.enqueue(
                 OutboxPayloadHelper.createOutboxEntry(
                     entityType = "units",
                     entityId = entity.id,
-                    operation = OutboxOperation.CREATE,
+                    operation = operation,
                     nowMillis = now,
                     fields = mapOf("name" to entity.name, "shortName" to entity.shortName)
                 )
@@ -123,7 +174,8 @@ class OfflineFirstCatalogRepository @Inject constructor(
         additionalBarcodes: List<ProductBarcode>,
         initialStock: Double?,
         deviceId: String,
-        userId: String
+        userId: String,
+        replaceAdditionalBarcodes: Boolean
     ) {
         val now = timeProvider.nowMillis()
         transactionRunner.runInTransaction {
@@ -137,51 +189,30 @@ class OfflineFirstCatalogRepository @Inject constructor(
             ).toEntity(deviceId, userId)
             productDao.upsertProduct(entity)
 
-            if (additionalBarcodes.isNotEmpty()) {
-                productDao.upsertBarcodes(
-                    additionalBarcodes.map { it.toEntity(product.branchId, deviceId, userId, now) }
-                )
-            }
+            CatalogTransactionHelpers.syncBarcodesInTx(
+                productDao = productDao,
+                product = product,
+                additionalBarcodes = additionalBarcodes,
+                replaceAdditionalBarcodes = replaceAdditionalBarcodes,
+                deviceId = deviceId,
+                userId = userId,
+                now = now
+            )
 
-            if (shouldSeedOpeningStock(existing == null, initialStock, product)) {
-                val stockQty = requireNotNull(initialStock)
-                val movementId = UuidV7.generate(now)
-                stockLedgerDao.insertMovement(
-                    StockMovementEntity(
-                        id = movementId,
-                        businessId = product.businessId,
-                        branchId = product.branchId,
-                        productId = product.id,
-                        type = StockMovementType.OPENING,
-                        quantityDelta = stockQty,
-                        unitCostMinor = product.costPrice.minorUnits,
-                        referenceId = product.id,
-                        reason = "Opening stock",
-                        createdAt = now,
-                        updatedAt = now,
-                        deviceId = deviceId,
-                        createdBy = userId,
-                        updatedBy = userId
-                    )
-                )
-                stockLedgerDao.upsertSummary(
-                    StockSummaryEntity(
-                        compositeKey = "${product.branchId}_${product.id}_base",
-                        businessId = product.businessId,
-                        branchId = product.branchId,
-                        productId = product.id,
-                        currentStock = stockQty,
-                        updatedAt = now
-                    )
-                )
-                outboxDao.enqueue(
-                    OutboxPayloadHelper.createOutboxEntry(
-                        entityType = "stockMovements",
-                        entityId = movementId,
-                        operation = OutboxOperation.CREATE,
-                        nowMillis = now,
-                        fields = mapOf("productId" to product.id, "quantityDelta" to stockQty.toString())
-                    )
+            if (existing == null && product.trackStock && (initialStock ?: 0.0) > 0.0) {
+                CatalogTransactionHelpers.seedOpeningStockInTx(
+                    stockLedgerDao = stockLedgerDao,
+                    outboxDao = outboxDao,
+                    businessId = product.businessId,
+                    branchId = product.branchId,
+                    productId = product.id,
+                    variantId = null,
+                    stockQty = requireNotNull(initialStock),
+                    unitCostMinor = product.costPrice.minorUnits,
+                    reason = "Opening stock",
+                    deviceId = deviceId,
+                    userId = userId,
+                    now = now
                 )
             }
 
@@ -196,6 +227,71 @@ class OfflineFirstCatalogRepository @Inject constructor(
                         "sku" to entity.sku,
                         "sellingPriceMinor" to entity.sellingPriceMinor.toString()
                     )
+                )
+            )
+        }
+    }
+
+    override suspend fun saveVariant(variant: ProductVariant, initialStock: Double?, deviceId: String, userId: String) {
+        val now = timeProvider.nowMillis()
+        transactionRunner.runInTransaction {
+            val existing = productDao.getVariant(variant.id)
+            val operation = if (existing == null) OutboxOperation.CREATE else OutboxOperation.UPDATE
+            val entity = variant.copy(updatedAt = now).toEntity(deviceId, userId).copy(
+                version = (existing?.variant?.version ?: 0L) + 1L
+            )
+            productDao.upsertVariant(entity)
+
+            if (existing == null && (initialStock ?: 0.0) > 0.0) {
+                CatalogTransactionHelpers.seedOpeningStockInTx(
+                    stockLedgerDao = stockLedgerDao,
+                    outboxDao = outboxDao,
+                    businessId = variant.businessId,
+                    branchId = variant.branchId,
+                    productId = variant.productId,
+                    variantId = variant.id,
+                    stockQty = requireNotNull(initialStock),
+                    unitCostMinor = variant.costPrice.minorUnits,
+                    reason = "Variant opening stock",
+                    deviceId = deviceId,
+                    userId = userId,
+                    now = now
+                )
+            }
+
+            outboxDao.enqueue(
+                OutboxPayloadHelper.createOutboxEntry(
+                    entityType = "productVariants",
+                    entityId = entity.id,
+                    operation = operation,
+                    nowMillis = now,
+                    fields = mapOf("productId" to entity.productId, "sku" to entity.sku)
+                )
+            )
+        }
+    }
+
+    override suspend fun softDeleteVariant(variantId: String, branchId: String, deviceId: String, userId: String) {
+        val now = timeProvider.nowMillis()
+        transactionRunner.runInTransaction {
+            val existing = productDao.getVariant(variantId)?.variant ?: return@runInTransaction
+            val tombstoned = existing.copy(
+                isDeleted = true,
+                isActive = false,
+                version = existing.version + 1L,
+                updatedAt = now,
+                syncStatus = SyncStatus.PENDING,
+                updatedBy = userId,
+                deviceId = deviceId
+            )
+            productDao.upsertVariant(tombstoned)
+            outboxDao.enqueue(
+                OutboxPayloadHelper.createOutboxEntry(
+                    entityType = "productVariants",
+                    entityId = variantId,
+                    operation = OutboxOperation.DELETE,
+                    nowMillis = now,
+                    fields = mapOf("branchId" to branchId, "isDeleted" to "true")
                 )
             )
         }
@@ -226,7 +322,4 @@ class OfflineFirstCatalogRepository @Inject constructor(
             )
         }
     }
-
-    private fun shouldSeedOpeningStock(isNewProduct: Boolean, initialStock: Double?, product: Product): Boolean =
-        isNewProduct && product.trackStock && (initialStock ?: 0.0) > 0.0
 }

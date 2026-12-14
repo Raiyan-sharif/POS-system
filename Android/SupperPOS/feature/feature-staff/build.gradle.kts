@@ -5,3 +5,7 @@ plugins {
 android {
     namespace = "com.supperpos.feature.staff"
 }
+
+dependencies {
+    implementation(project(":core:core-data"))
+}

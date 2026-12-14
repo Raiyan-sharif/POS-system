@@ -1,4 +1,11 @@
 <resources>
     <string name="feature_purchases_title">ক্রয় ও সরবরাহকারী</string>
     <string name="feature_purchases_subtitle">পারচেজ অর্ডার, পণ্য গ্রহণ এবং সাপ্লায়ার পেমেন্ট</string>
+    <string name="pur_tab_purchases">ক্রয় ও পণ্য গ্রহণ</string>
+    <string name="pur_tab_suppliers">সরবরাহকারী</string>
+    <string name="pur_new_purchase">নতুন ক্রয় / GRN</string>
+    <string name="pur_add_supplier">সরবরাহকারী যোগ করুন</string>
+    <string name="pur_pay_supplier">পেমেন্ট করুন</string>
+    <string name="pur_receive_grn">পণ্য গ্রহণ (GRN)</string>
+    <string name="pur_return_goods">ফেরত</string>
 </resources>

@@ -1,0 +1,179 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function belongsToBusiness(businessId) {
+      return isSignedIn() && (
+        request.auth.token.businessId == businessId ||
+        (
+          exists(/databases/$(database)/documents/businesses/$(businessId)/users/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/businesses/$(businessId)/users/$(request.auth.uid)).data.isActive == true
+        )
+      );
+    }
+
+    function userRole(businessId) {
+      return request.auth.token.role != null
+        ? request.auth.token.role
+        : get(/databases/$(database)/documents/businesses/$(businessId)/users/$(request.auth.uid)).data.roleName;
+    }
+
+    function isOwner(businessId) {
+      return belongsToBusiness(businessId) && userRole(businessId) == 'OWNER';
+    }
+
+    function isOwnerOrManager(businessId) {
+      return belongsToBusiness(businessId) && userRole(businessId) in ['OWNER', 'MANAGER'];
+    }
+
+    function isNotNegative(field) {
+      return !(field in request.resource.data) ||
+        (request.resource.data[field] is int && request.resource.data[field] >= 0);
+    }
+
+    match /businesses/{businessId} {
+      allow read: if belongsToBusiness(businessId);
+      allow create: if isSignedIn();
+      allow update: if isOwnerOrManager(businessId);
+      allow delete: if isOwner(businessId);
+
+      // Admin/admin-role restricted configuration & device metadata
+      match /branches/{branchId} {
+        allow read: if belongsToBusiness(businessId);
+        allow write: if isOwnerOrManager(businessId);
+      }
+
+      match /devices/{deviceId} {
+        allow read: if belongsToBusiness(businessId);
+        allow write: if isOwnerOrManager(businessId);
+      }
+
+      match /users/{userId} {
+        allow read: if belongsToBusiness(businessId);
+        allow write: if isOwnerOrManager(businessId);
+      }
+
+      match /roles/{roleId} {
+        allow read: if belongsToBusiness(businessId);
+        allow write: if isOwner(businessId);
+      }
+
+      match /settings/{key} {
+        allow read: if belongsToBusiness(businessId);
+        allow write: if isOwnerOrManager(businessId);
+      }
+
+      match /backups/{backupId} {
+        allow read, write: if isOwnerOrManager(businessId);
+      }
+
+      // Mutable master data synced via LWW + conflict log
+      match /categories/{id} {
+        allow read: if belongsToBusiness(businessId);
+        allow write: if belongsToBusiness(businessId);
+      }
+
+      match /products/{id} {
+        allow read: if belongsToBusiness(businessId);
+        allow create, update: if belongsToBusiness(businessId)
+          && isNotNegative('costPriceMinor')
+          && isNotNegative('sellingPriceMinor');
+        allow delete: if false; // Soft-delete only via isDeleted
+      }
+
+      match /productVariants/{id} {
+        allow read: if belongsToBusiness(businessId);
+        allow create, update: if belongsToBusiness(businessId) && isNotNegative('sellingPriceMinor');
+        allow delete: if false;
+      }
+
+      match /barcodes/{id} {
+        allow read, write: if belongsToBusiness(businessId);
+      }
+
+      match /customers/{id} {
+        allow read: if belongsToBusiness(businessId);
+        allow create, update: if belongsToBusiness(businessId) && isNotNegative('creditLimitMinor');
+        allow delete: if false;
+      }
+
+      match /suppliers/{id} {
+        allow read: if belongsToBusiness(businessId);
+        allow create, update: if belongsToBusiness(businessId);
+        allow delete: if false;
+      }
+
+      // Append-only transactional ledgers (corrections use reversing entries)
+      match /sales/{id} {
+        allow read: if belongsToBusiness(businessId);
+        allow create: if belongsToBusiness(businessId) && isNotNegative('grandTotalMinor');
+        allow update, delete: if false;
+      }
+
+      match /returns/{id} {
+        allow read: if belongsToBusiness(businessId);
+        allow create: if isOwnerOrManager(businessId) && isNotNegative('totalRefundMinor');
+        allow update, delete: if false;
+      }
+
+      match /stockMovements/{id} {
+        allow read: if belongsToBusiness(businessId);
+        allow create: if belongsToBusiness(businessId);
+        allow update, delete: if false;
+      }
+
+      match /purchases/{id} {
+        allow read: if belongsToBusiness(businessId);
+        allow create, update: if belongsToBusiness(businessId) && isNotNegative('totalMinor');
+        allow delete: if false;
+      }
+
+      match /supplierPayments/{id} {
+        allow read: if belongsToBusiness(businessId);
+        allow create: if isOwnerOrManager(businessId) && isNotNegative('amountMinor');
+        allow update, delete: if false;
+      }
+
+      match /customerLedger/{id} {
+        allow read: if belongsToBusiness(businessId);
+        allow create: if belongsToBusiness(businessId);
+        allow update, delete: if false;
+      }
+
+      match /expenses/{id} {
+        allow read: if belongsToBusiness(businessId);
+        allow create: if belongsToBusiness(businessId) && isNotNegative('amountMinor');
+        allow update, delete: if false;
+      }
+
+      match /shifts/{id} {
+        allow read: if belongsToBusiness(businessId);
+        allow create, update: if belongsToBusiness(businessId);
+        allow delete: if false;
+      }
+
+      match /cashMovements/{id} {
+        allow read: if belongsToBusiness(businessId);
+        allow create: if belongsToBusiness(businessId) && isNotNegative('amountMinor');
+        allow update, delete: if false;
+      }
+
+      match /auditLogs/{id} {
+        allow read: if isOwnerOrManager(businessId);
+        allow create: if belongsToBusiness(businessId);
+        allow update, delete: if false;
+      }
+
+      // Multi-branch dashboard aggregates (written exclusively by Cloud Functions)
+      match /dailyBranchSummaries/{summaryId} {
+        allow read: if isOwnerOrManager(businessId);
+        allow write: if false;
+      }
+    }
+  }
+}
