@@ -1,4 +1,29 @@
 <resources>
     <string name="feature_restaurant_title">টেবিল ও কিচেন (KOT)</string>
     <string name="feature_restaurant_subtitle">ডাইন-ইন টেবিল, মডিফায়ার এবং কিচেন অর্ডার টিকিট</string>
+    <string name="restaurant_tables_title">টেবিল ও অর্ডার</string>
+    <string name="restaurant_takeaway">টেকঅ্যাওয়ে</string>
+    <string name="restaurant_delivery">ডেলিভারি</string>
+    <string name="restaurant_add_table">টেবিল যোগ করুন</string>
+    <string name="restaurant_table_name">টেবিলের নাম</string>
+    <string name="restaurant_table_seats">আসন সংখ্যা</string>
+    <string name="restaurant_modifiers_title">মডিফায়ার ও কম্বো</string>
+    <string name="restaurant_add_modifier">মডিফায়ার যোগ করুন</string>
+    <string name="restaurant_modifier_name">মডিফায়ারের নাম</string>
+    <string name="restaurant_modifier_price">অতিরিক্ত মূল্য (৳)</string>
+    <string name="restaurant_is_combo">কম্বো প্যাকেজ</string>
+    <string name="restaurant_menu_items">খাবার যোগ করুন</string>
+    <string name="restaurant_no_menu_items">প্রথমে পণ্য ট্যাব থেকে খাবার যোগ করুন</string>
+    <string name="restaurant_send_kot">KOT পাঠান</string>
+    <string name="restaurant_merge_tables">টেবিল একত্রিত করুন</string>
+    <string name="restaurant_merge_source">উৎস টেবিল</string>
+    <string name="restaurant_merge_target">লক্ষ্য টেবিল</string>
+    <string name="restaurant_merge_confirm">একত্রিত করুন</string>
+    <string name="restaurant_split_bill">বিল ভাগ করুন</string>
+    <string name="restaurant_split_by_items">অথবা আইটেম অনুযায়ী ভাগ করুন</string>
+    <string name="restaurant_split_items_confirm">নির্বাচিত আইটেম আলাদা বিলে নিন</string>
+    <string name="restaurant_bill_total">মোট বিল: %1$s</string>
+    <string name="restaurant_settle_order">বিল পরিশোধ ও টেবিল মুক্ত</string>
+    <string name="restaurant_save">সংরক্ষণ</string>
+    <string name="restaurant_cancel">বাতিল</string>
 </resources>

@@ -33,6 +33,8 @@ import com.supperpos.core.data.repository.SampleDataSeeder
 import com.supperpos.core.data.repository.SettingRepository
 import com.supperpos.core.data.repository.ShiftRepository
 import com.supperpos.core.data.repository.StaffRepository
+import com.supperpos.core.data.restaurant.OfflineFirstRestaurantRepository
+import com.supperpos.core.data.restaurant.RestaurantRepository
 import com.supperpos.core.data.seed.SampleDataSeederImpl
 import dagger.Binds
 import dagger.Module
@@ -108,6 +110,10 @@ abstract class DataBindingsModule {
     @Binds
     @Singleton
     abstract fun bindReportsRepository(impl: OfflineFirstReportsRepository): ReportsRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindRestaurantRepository(impl: OfflineFirstRestaurantRepository): RestaurantRepository
 }
 
 @Module

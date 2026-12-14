@@ -171,6 +171,43 @@ object ReceiptRenderer {
         return ReceiptDocument(paperWidthMm = paperWidthMm, elements = elements, openCashDrawer = isZReport)
     }
 
+    fun renderKitchenOrderTicket(
+        shopName: String,
+        branchName: String,
+        tableLabel: String,
+        orderTypeLabel: String,
+        guestCount: Int,
+        ticketNumber: String,
+        items: List<Pair<String, String>>,
+        timestampMillis: Long,
+        paperWidthMm: Int
+    ): ReceiptDocument {
+        val elements = mutableListOf<ReceiptElement>(
+            ReceiptElement.TextLine("KITCHEN ORDER TICKET", ReceiptAlign.CENTER, ReceiptTextStyle.DOUBLE_HEIGHT),
+            ReceiptElement.TextLine("$shopName ($branchName)", ReceiptAlign.CENTER, ReceiptTextStyle.NORMAL),
+            ReceiptElement.Divider('='),
+            ReceiptElement.KeyValueLine("KOT #", ticketNumber, bold = true),
+            ReceiptElement.KeyValueLine("Order Type", "$orderTypeLabel · Guests: $guestCount"),
+            ReceiptElement.KeyValueLine("Table", tableLabel.ifBlank { "Counter" }, bold = true),
+            ReceiptElement.KeyValueLine("Time", formatDate(timestampMillis)),
+            ReceiptElement.Divider('-')
+        )
+        items.forEach { (qtyTitle, detailLine) ->
+            elements += ReceiptElement.TextLine(qtyTitle, ReceiptAlign.LEFT, ReceiptTextStyle.BOLD)
+            if (detailLine.isNotBlank()) {
+                elements += ReceiptElement.TextLine("  $detailLine", ReceiptAlign.LEFT, ReceiptTextStyle.NORMAL)
+            }
+        }
+        elements += ReceiptElement.Divider('-')
+        elements += ReceiptElement.Feed(3)
+        return ReceiptDocument(
+            paperWidthMm = paperWidthMm,
+            elements = elements,
+            openCashDrawer = false,
+            cutPaper = true
+        )
+    }
+
     fun renderTestReceipt(printerName: String, address: String, paperWidthMm: Int): ReceiptDocument = ReceiptDocument(
         paperWidthMm = paperWidthMm,
         elements = listOf(

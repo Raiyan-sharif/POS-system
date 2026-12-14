@@ -170,6 +170,9 @@ class FakeStockLedgerDao : StockLedgerDao {
             }
             .sumOf { it.quantityDelta }
 
+    override suspend fun getSummariesForBranch(branchId: String): List<StockSummaryEntity> =
+        summaries.values.filter { it.branchId == branchId }
+
     override suspend fun upsertSummary(summary: StockSummaryEntity) {
         summaries[summary.compositeKey] = summary
     }
@@ -514,6 +517,25 @@ class FakeCloudSyncRemoteDataSource(var serverClockMillis: Long = 1_700_000_010_
     override suspend fun downloadCloudBackup(businessId: String, backupId: String): AppResult<String> =
         backups[backupId]?.takeIf { it.businessId == businessId }?.payloadJson?.let { AppResult.Success(it) }
             ?: AppResult.Error("Backup not found")
+
+    fun seedRemoteDocument(collection: String, payloadJson: String, isDeleted: Boolean = false) {
+        val parsedObj = runCatching { json.parseToJsonElement(payloadJson).jsonObject }.getOrNull()
+        val id = parsedObj?.get("id")?.jsonPrimitive?.content ?: "doc-${System.currentTimeMillis()}"
+        val branchId = parsedObj?.get("branchId")?.jsonPrimitive?.content ?: "br-1"
+        serverClockMillis += 10L
+        val doc = RemoteSyncDocument(
+            entityType = collection,
+            entityId = id,
+            branchId = branchId,
+            payloadJson = payloadJson,
+            isDeleted = isDeleted,
+            serverUpdatedAt = serverClockMillis,
+            clientUpdatedAt = serverClockMillis,
+            version = 1L
+        )
+        storedByCollection.getOrPut(collection) { linkedMapOf() }[id] = StoredDoc("biz-1", doc)
+        store.getOrPut(collection) { linkedMapOf() }[id] = doc
+    }
 
     private fun isMasterConflict(
         entityType: String,

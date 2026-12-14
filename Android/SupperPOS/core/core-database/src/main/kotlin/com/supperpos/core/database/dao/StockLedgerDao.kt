@@ -29,6 +29,9 @@ interface StockLedgerDao {
     )
     suspend fun calculateStockFromLedger(branchId: String, productId: String, variantId: String? = null): Double
 
+    @Query("SELECT * FROM stock_summaries WHERE branchId = :branchId")
+    suspend fun getSummariesForBranch(branchId: String): List<StockSummaryEntity>
+
     @Upsert
     suspend fun upsertSummary(summary: StockSummaryEntity)
 

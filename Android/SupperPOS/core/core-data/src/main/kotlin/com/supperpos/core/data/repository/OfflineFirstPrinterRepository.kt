@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.map
 interface PrinterRepository {
     fun observePrinters(branchId: String): Flow<List<PrinterConfig>>
     suspend fun getDefaultReceiptPrinter(branchId: String): PrinterConfig?
+    suspend fun getKitchenPrinter(branchId: String): PrinterConfig?
     suspend fun savePrinter(printer: PrinterConfig)
     suspend fun setDefaultReceiptPrinter(branchId: String, printerId: String)
     suspend fun deletePrinter(printerId: String)
@@ -29,6 +30,10 @@ class OfflineFirstPrinterRepository @Inject constructor(
 
     override suspend fun getDefaultReceiptPrinter(branchId: String): PrinterConfig? =
         printerDao.getDefaultReceiptPrinter(branchId)?.toDomain()
+
+    override suspend fun getKitchenPrinter(branchId: String): PrinterConfig? =
+        printerDao.getKitchenPrinter(branchId)?.toDomain()
+            ?: printerDao.getDefaultReceiptPrinter(branchId)?.toDomain()
 
     override suspend fun savePrinter(printer: PrinterConfig) {
         val now = timeProvider.nowMillis()

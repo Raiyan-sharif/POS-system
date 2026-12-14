@@ -18,6 +18,9 @@ interface PrinterDao {
     @Query("SELECT * FROM printers WHERE branchId = :branchId AND isDefaultReceipt = 1 LIMIT 1")
     suspend fun getDefaultReceiptPrinter(branchId: String): PrinterEntity?
 
+    @Query("SELECT * FROM printers WHERE branchId = :branchId AND isKitchenPrinter = 1 LIMIT 1")
+    suspend fun getKitchenPrinter(branchId: String): PrinterEntity?
+
     @Query("SELECT * FROM printers WHERE id = :id LIMIT 1")
     suspend fun getPrinter(id: String): PrinterEntity?
 

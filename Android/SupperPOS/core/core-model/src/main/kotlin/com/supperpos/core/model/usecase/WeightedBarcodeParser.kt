@@ -16,6 +16,7 @@ data class WeightedBarcodeConfig(
 ) {
     companion object {
         val DEFAULT_PREFIXES: Map<String, WeightedBarcodeMode> = mapOf(
+            "2" to WeightedBarcodeMode.WEIGHT_GRAMS,
             "20" to WeightedBarcodeMode.WEIGHT_GRAMS,
             "21" to WeightedBarcodeMode.WEIGHT_GRAMS,
             "22" to WeightedBarcodeMode.WEIGHT_GRAMS,
@@ -40,13 +41,12 @@ data class WeightedBarcodeParseResult(
 )
 
 /**
- * Parses EAN-13 weighted/price-embedded barcodes (e.g. `20PPPPPWVVVVC`) for loose items
- * weighed on supermarket scales (fruits, vegetables, meat, fish).
+ * Parses EAN-13 weighted/price-embedded barcodes (e.g. `2 IIIII WWWWW C` or `20 IIIII WWWWW C`)
+ * for loose items weighed on supermarket scales (fruits, vegetables, meat, fish).
  */
 object WeightedBarcodeParser {
 
     private const val EAN13_LENGTH = 13
-    private const val PREFIX_LENGTH = 2
     private const val GRAMS_PER_KG = 1000L
 
     fun parse(barcode: String, config: WeightedBarcodeConfig = WeightedBarcodeConfig()): WeightedBarcodeParseResult? {
@@ -54,33 +54,54 @@ object WeightedBarcodeParser {
         val isFormatValid = digits.length == EAN13_LENGTH &&
             digits.all { it.isDigit() } &&
             isValidEan13CheckDigit(digits)
-        val prefix = if (isFormatValid) digits.substring(0, PREFIX_LENGTH) else ""
-        val mode = config.prefixes[prefix]
-        val itemEnd = PREFIX_LENGTH + config.itemCodeLength
+
+        val prefixEntry = if (isFormatValid) {
+            config.prefixes.entries
+                .sortedByDescending { it.key.length }
+                .firstOrNull { digits.startsWith(it.key) }
+        } else {
+            null
+        }
+
+        return if (prefixEntry != null) {
+            buildParseResult(digits, prefixEntry, config)
+        } else {
+            null
+        }
+    }
+
+    private fun buildParseResult(
+        digits: String,
+        prefixEntry: Map.Entry<String, WeightedBarcodeMode>,
+        config: WeightedBarcodeConfig
+    ): WeightedBarcodeParseResult? {
+        val prefix = prefixEntry.key
+        val mode = prefixEntry.value
+        val prefixLength = prefix.length
+        val itemEnd = prefixLength + config.itemCodeLength
         val valueEnd = itemEnd + config.valueLength
 
-        return if (!isFormatValid || mode == null || valueEnd > EAN13_LENGTH - 1) {
-            null
-        } else {
-            val itemCode = digits.substring(PREFIX_LENGTH, itemEnd)
-            val rawValue = digits.substring(itemEnd, valueEnd).toLongOrNull() ?: 0L
-            when (mode) {
-                WeightedBarcodeMode.WEIGHT_GRAMS -> WeightedBarcodeParseResult(
-                    rawBarcode = digits,
-                    prefix = prefix,
-                    itemCode = itemCode,
-                    mode = mode,
-                    weightKg = BigDecimal.valueOf(rawValue)
-                        .divide(BigDecimal.valueOf(GRAMS_PER_KG), 3, RoundingMode.HALF_UP)
-                )
-                WeightedBarcodeMode.PRICE_MINOR_UNITS -> WeightedBarcodeParseResult(
-                    rawBarcode = digits,
-                    prefix = prefix,
-                    itemCode = itemCode,
-                    mode = mode,
-                    embeddedPrice = Money(rawValue)
-                )
-            }
+        if (valueEnd > EAN13_LENGTH - 1) return null
+
+        val itemCode = digits.substring(prefixLength, itemEnd)
+        val rawValue = digits.substring(itemEnd, valueEnd).toLongOrNull() ?: 0L
+
+        return when (mode) {
+            WeightedBarcodeMode.WEIGHT_GRAMS -> WeightedBarcodeParseResult(
+                rawBarcode = digits,
+                prefix = prefix,
+                itemCode = itemCode,
+                mode = mode,
+                weightKg = BigDecimal.valueOf(rawValue)
+                    .divide(BigDecimal.valueOf(GRAMS_PER_KG), 3, RoundingMode.HALF_UP)
+            )
+            WeightedBarcodeMode.PRICE_MINOR_UNITS -> WeightedBarcodeParseResult(
+                rawBarcode = digits,
+                prefix = prefix,
+                itemCode = itemCode,
+                mode = mode,
+                embeddedPrice = Money(rawValue)
+            )
         }
     }
 

@@ -70,6 +70,35 @@ class SupperPosDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migrate2To3CreatesRestaurantTablesAndOrders() {
+        helper.createDatabase(TEST_DB, 2).close()
+
+        helper.runMigrationsAndValidate(
+            TEST_DB,
+            3,
+            true,
+            SupperPosDatabaseMigrations.MIGRATION_2_3
+        ).use { db ->
+            db.execSQL(
+                """
+                INSERT INTO restaurant_tables (
+                    id, businessId, branchId, name, seats, status, activeOrderId,
+                    mergedIntoTableId, updatedAt, isDeleted, syncStatus
+                ) VALUES (
+                    't-1', 'biz-1', 'br-1', 'Table 1', 4, 'AVAILABLE', NULL,
+                    NULL, 2000, 0, 'PENDING'
+                )
+                """.trimIndent()
+            )
+            db.query("SELECT name, seats FROM restaurant_tables WHERE id = 't-1'").use { cursor ->
+                org.junit.Assert.assertTrue(cursor.moveToFirst())
+                org.junit.Assert.assertEquals("Table 1", cursor.getString(0))
+                org.junit.Assert.assertEquals(4, cursor.getInt(1))
+            }
+        }
+    }
+
     companion object {
         private const val TEST_DB = "supperpos-migration-test.db"
     }

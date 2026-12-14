@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.supperpos.android.library)
     alias(libs.plugins.supperpos.hilt)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.kover)
 }
 
 android {
@@ -17,5 +18,7 @@ dependencies {
 
     implementation(libs.androidx.room.ktx)
     implementation(libs.kotlinx.serialization.json)
+    testImplementation(project(":core:core-testing"))
+    testImplementation(project(":core:core-sync"))
     testImplementation(libs.androidx.datastore.preferences)
 }

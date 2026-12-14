@@ -15,6 +15,7 @@ import com.supperpos.core.database.dao.PrinterDao
 import com.supperpos.core.database.dao.ProductDao
 import com.supperpos.core.database.dao.PurchaseAndSupplierDao
 import com.supperpos.core.database.dao.ReportsSalesDao
+import com.supperpos.core.database.dao.RestaurantDao
 import com.supperpos.core.database.dao.SalesDao
 import com.supperpos.core.database.dao.ShiftDao
 import com.supperpos.core.database.dao.StockLedgerDao
@@ -37,6 +38,7 @@ import com.supperpos.core.database.entity.HeldCartEntity
 import com.supperpos.core.database.entity.HeldCartItemEntity
 import com.supperpos.core.database.entity.InvoiceSequenceEntity
 import com.supperpos.core.database.entity.LoyaltyTransactionEntity
+import com.supperpos.core.database.entity.MenuModifierEntity
 import com.supperpos.core.database.entity.OutboxEntity
 import com.supperpos.core.database.entity.PriceListEntity
 import com.supperpos.core.database.entity.PrinterEntity
@@ -46,6 +48,9 @@ import com.supperpos.core.database.entity.ProductFtsEntity
 import com.supperpos.core.database.entity.ProductVariantEntity
 import com.supperpos.core.database.entity.PurchaseEntity
 import com.supperpos.core.database.entity.PurchaseItemEntity
+import com.supperpos.core.database.entity.RestaurantOrderEntity
+import com.supperpos.core.database.entity.RestaurantOrderItemEntity
+import com.supperpos.core.database.entity.RestaurantTableEntity
 import com.supperpos.core.database.entity.RoleEntity
 import com.supperpos.core.database.entity.SaleEntity
 import com.supperpos.core.database.entity.SaleItemEntity
@@ -119,9 +124,13 @@ import com.supperpos.core.database.entity.UserEntity
         OutboxEntity::class,
         SyncConflictEntity::class,
         SyncCursorEntity::class,
-        AuditLogEntity::class
+        AuditLogEntity::class,
+        RestaurantTableEntity::class,
+        MenuModifierEntity::class,
+        RestaurantOrderEntity::class,
+        RestaurantOrderItemEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 @TypeConverters(SupperPosConverters::class, SupperPosCatalogConverters::class)
@@ -142,6 +151,7 @@ abstract class SupperPosDatabase : RoomDatabase() {
     abstract fun printerDao(): PrinterDao
     abstract fun purchaseAndSupplierDao(): PurchaseAndSupplierDao
     abstract fun expenseDao(): ExpenseDao
+    abstract fun restaurantDao(): RestaurantDao
 
     companion object {
         const val DATABASE_NAME = "supperpos.db"

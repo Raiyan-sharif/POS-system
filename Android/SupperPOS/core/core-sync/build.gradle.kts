@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.supperpos.android.library)
     alias(libs.plugins.supperpos.hilt)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.kover)
 }
 
 android {

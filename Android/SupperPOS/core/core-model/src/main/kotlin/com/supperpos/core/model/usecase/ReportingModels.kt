@@ -2,6 +2,8 @@ package com.supperpos.core.model.usecase
 
 import com.supperpos.core.common.Money
 import com.supperpos.core.model.PaymentMethod
+import java.math.BigDecimal
+import java.math.RoundingMode
 
 enum class TimeBucketGranularity {
     HOUR,
@@ -85,7 +87,10 @@ data class SaleItemReportRow(
     val isVoidedSale: Boolean = false
 ) {
     val totalCostMinor: Long
-        get() = kotlin.math.round(costPriceMinor.toDouble() * quantity).toLong()
+        get() = BigDecimal.valueOf(costPriceMinor)
+            .multiply(BigDecimal.valueOf(quantity))
+            .setScale(0, RoundingMode.HALF_UP)
+            .longValueExact()
 }
 
 data class SalePaymentReportRow(
@@ -103,6 +108,7 @@ data class ReturnReportRow(
     val invoiceNumber: String,
     val refundMethod: PaymentMethod,
     val totalRefundMinor: Long,
+    val taxRefundMinor: Long = 0L,
     val restockedCostMinor: Long,
     val reason: String,
     val createdAt: Long
@@ -119,7 +125,38 @@ data class GroupedReportMetric(
     val netMinor: Long,
     val costMinor: Long,
     val profitMinor: Long
-)
+) {
+    val grossMarginPercent: Double
+        get() = if (netMinor > 0L) {
+            BigDecimal.valueOf(profitMinor)
+                .multiply(BigDecimal.valueOf(100))
+                .divide(BigDecimal.valueOf(netMinor), 2, RoundingMode.HALF_UP)
+                .toDouble()
+        } else {
+            0.0
+        }
+}
+
+data class ProfitAndLossReport(
+    val grossSalesMinor: Long,
+    val refundsMinor: Long,
+    val taxCollectedMinor: Long,
+    val netRevenueExclTaxMinor: Long,
+    val cogsMinor: Long,
+    val grossProfitMinor: Long,
+    val grossMarginPercent: Double,
+    val expensesMinor: Long,
+    val netProfitMinor: Long
+) {
+    val grossSalesMoney: Money get() = Money(grossSalesMinor)
+    val refundsMoney: Money get() = Money(refundsMinor)
+    val taxCollectedMoney: Money get() = Money(taxCollectedMinor)
+    val netRevenueExclTaxMoney: Money get() = Money(netRevenueExclTaxMinor)
+    val cogsMoney: Money get() = Money(cogsMinor)
+    val grossProfitMoney: Money get() = Money(grossProfitMinor)
+    val expensesMoney: Money get() = Money(expensesMinor)
+    val netProfitMoney: Money get() = Money(netProfitMinor)
+}
 
 data class SalesSummaryReport(
     val billCount: Int,
@@ -133,19 +170,16 @@ data class SalesSummaryReport(
     val collectedCashAndDigitalMinor: Long,
     val dueCreatedMinor: Long,
     val averageBillMinor: Long
-)
-
-data class ProfitAndLossReport(
-    val grossSalesMinor: Long,
-    val refundsMinor: Long,
-    val taxCollectedMinor: Long,
-    val netRevenueExclTaxMinor: Long,
-    val cogsMinor: Long,
-    val grossProfitMinor: Long,
-    val grossMarginPercent: Double,
-    val expensesMinor: Long,
-    val netProfitMinor: Long
-)
+) {
+    val grossSalesMoney: Money get() = Money(grossSalesMinor)
+    val totalDiscountMoney: Money get() = Money(totalDiscountMinor)
+    val totalTaxMoney: Money get() = Money(totalTaxMinor)
+    val netSalesMoney: Money get() = Money(netSalesMinor)
+    val refundsMoney: Money get() = Money(refundsMinor)
+    val collectedCashAndDigitalMoney: Money get() = Money(collectedCashAndDigitalMinor)
+    val dueCreatedMoney: Money get() = Money(dueCreatedMinor)
+    val averageBillMoney: Money get() = Money(averageBillMinor)
+}
 
 data class TaxVatReportSummary(
     val taxableNetSalesMinor: Long,
@@ -183,14 +217,15 @@ data class BranchDailyAggregate(
     val totalPaidMinor: Long,
     val totalDueMinor: Long,
     val billCount: Int,
-    val sourceLabel: String = "Local"
+    val sourceLabel: String
 )
 
 data class ReportTableData(
-    val type: ReportType,
+    val type: ReportType = ReportType.SALES_SUMMARY,
     val title: String,
     val subtitle: String,
     val headers: List<String>,
     val rows: List<List<String>>,
-    val summaryLines: List<Pair<String, String>> = emptyList()
+    val summaryLines: List<Pair<String, String>> = emptyList(),
+    val footerText: String = ""
 )

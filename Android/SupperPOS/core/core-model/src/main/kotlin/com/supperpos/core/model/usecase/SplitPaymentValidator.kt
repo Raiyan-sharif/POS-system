@@ -20,6 +20,7 @@ sealed interface SplitPaymentValidationResult {
 /**
  * Validates split payments, change due for cash tenders, partial payment to customer due (Baki),
  * and customer credit limit enforcement.
+ * Enforces Section 2.3: Change can only come from cash. Non-cash payments exceeding total are rejected.
  */
 object SplitPaymentValidator {
 
@@ -82,10 +83,18 @@ object SplitPaymentValidator {
         return if (balanceError != null) {
             SplitPaymentValidationResult.Invalid(balanceError)
         } else {
+            val netCashMinor = (cashTenderedMinor - changeMinor).coerceAtLeast(0L)
+            val adjustedPayments = nonDuePayments.map { line ->
+                if (line.method == PaymentMethod.CASH) {
+                    line.copy(amount = Money(netCashMinor))
+                } else {
+                    line
+                }
+            }
             val normalized = if (effectiveDueMinor > 0L) {
-                nonDuePayments + PaymentLineInput(PaymentMethod.DUE, Money(effectiveDueMinor))
+                adjustedPayments + PaymentLineInput(PaymentMethod.DUE, Money(effectiveDueMinor))
             } else {
-                nonDuePayments
+                adjustedPayments
             }
             SplitPaymentValidationResult.Valid(
                 settledPayments = normalized,

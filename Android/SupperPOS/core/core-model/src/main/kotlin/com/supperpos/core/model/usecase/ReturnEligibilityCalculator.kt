@@ -2,8 +2,10 @@ package com.supperpos.core.model.usecase
 
 import com.supperpos.core.common.Money
 import com.supperpos.core.model.SaleDetails
+import com.supperpos.core.model.SaleItem
 import java.math.BigDecimal
 import java.math.RoundingMode
+import kotlin.math.abs
 
 data class ReturnLineRequest(val saleItemId: String, val quantity: Double, val restock: Boolean = true)
 
@@ -23,20 +25,32 @@ sealed interface ReturnValidationResult {
 }
 
 /**
- * Pure Kotlin validation for partial or full sale returns: ensures returned quantities never exceed
- * sold quantity minus previously returned quantities, and prorates net line totals accurately.
+ * Pure Kotlin validation for partial or full sale returns:
+ * Enforces Section 2.4:
+ * 1. Uses stored line values for refund calculations.
+ * 2. Refunding the last remaining unit of a line uses the exact "remaining amount of the line".
+ * 3. Cannot return more than (qty sold − qty already returned) for each line.
  */
 object ReturnEligibilityCalculator {
 
     private const val QTY_EPSILON = 0.0001
 
-    fun validateAndCalculate(saleDetails: SaleDetails, requests: List<ReturnLineRequest>): ReturnValidationResult {
+    fun validateAndCalculate(
+        saleDetails: SaleDetails,
+        requests: List<ReturnLineRequest>,
+        previouslyRefundedMap: Map<String, Money> = emptyMap()
+    ): ReturnValidationResult {
         val headerError = validateHeader(saleDetails, requests)
         if (headerError != null) return ReturnValidationResult.Invalid(headerError)
 
         val itemById = saleDetails.items.associateBy { it.id }
         val outcomes = requests.map { req ->
-            computeLineOutcome(req, itemById[req.saleItemId], saleDetails.returnedQtyBySaleItemId)
+            computeLineOutcome(
+                req = req,
+                item = itemById[req.saleItemId],
+                returnedMap = saleDetails.returnedQtyBySaleItemId,
+                previouslyRefundedMap = previouslyRefundedMap
+            )
         }
         val firstError = outcomes.firstNotNullOfOrNull { it.second }
         return if (firstError != null) {
@@ -52,27 +66,43 @@ object ReturnEligibilityCalculator {
 
     private fun computeLineOutcome(
         req: ReturnLineRequest,
-        item: com.supperpos.core.model.SaleItem?,
-        returnedMap: Map<String, Double>
+        item: SaleItem?,
+        returnedMap: Map<String, Double>,
+        previouslyRefundedMap: Map<String, Money>
     ): Pair<ComputedReturnLine?, String?> {
         if (item == null) return null to "Sale item not found: ${req.saleItemId}"
-        val remaining = item.quantity - (returnedMap[item.id] ?: 0.0)
+        val alreadyReturned = returnedMap[item.id] ?: 0.0
+        val remainingQty = item.quantity - alreadyReturned
         val validationError = when {
             req.quantity <= 0.0 -> "Return quantity must be positive for ${item.productName}"
-            req.quantity > remaining + QTY_EPSILON ->
-                "Cannot return ${req.quantity} of ${item.productName}; only $remaining remaining"
+            req.quantity > remainingQty + QTY_EPSILON ->
+                "Cannot return ${req.quantity} of ${item.productName}; only $remainingQty remaining"
             else -> null
         }
         return if (validationError != null) {
             null to validationError
         } else {
-            val ratio = BigDecimal.valueOf(req.quantity)
-                .divide(BigDecimal.valueOf(item.quantity), 6, RoundingMode.HALF_UP)
-            val refundMinor = BigDecimal.valueOf(item.lineTotal.minorUnits)
-                .multiply(ratio)
-                .setScale(0, RoundingMode.HALF_UP)
-                .longValueExact()
-                .coerceAtMost(item.lineTotal.minorUnits)
+            val alreadyRefundedMinor = previouslyRefundedMap[item.id]?.minorUnits
+                ?: (BigDecimal.valueOf(item.lineTotal.minorUnits)
+                    .multiply(BigDecimal.valueOf(alreadyReturned))
+                    .divide(BigDecimal.valueOf(item.quantity), 0, RoundingMode.HALF_UP)
+                    .longValueExact())
+
+            val remainingRefundableMinor = (item.lineTotal.minorUnits - alreadyRefundedMinor).coerceAtLeast(0L)
+            val isReturningAllRemaining = abs(req.quantity - remainingQty) <= QTY_EPSILON
+
+            val refundMinor = if (isReturningAllRemaining) {
+                remainingRefundableMinor
+            } else {
+                val ratio = BigDecimal.valueOf(req.quantity)
+                    .divide(BigDecimal.valueOf(item.quantity), 8, RoundingMode.HALF_UP)
+                BigDecimal.valueOf(item.lineTotal.minorUnits)
+                    .multiply(ratio)
+                    .setScale(0, RoundingMode.HALF_UP)
+                    .longValueExact()
+                    .coerceAtMost(remainingRefundableMinor)
+            }
+
             val line = ComputedReturnLine(
                 saleItemId = item.id,
                 productId = item.productId,

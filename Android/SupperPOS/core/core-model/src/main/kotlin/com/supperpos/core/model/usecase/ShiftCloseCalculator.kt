@@ -20,6 +20,9 @@ data class ShiftSummaryReport(
     val cashIn: Money,
     val cashOut: Money,
     val cashRefunds: Money,
+    val dueCollectedInCash: Money = Money.ZERO,
+    val supplierPaymentsInCash: Money = Money.ZERO,
+    val expensesPaidInCash: Money = Money.ZERO,
     val expectedCashInDrawer: Money,
     val countedCash: Money?,
     val overShort: Money?
@@ -27,6 +30,9 @@ data class ShiftSummaryReport(
 
 /**
  * Pure Kotlin calculator for X-reports (mid-shift) and Z-reports (shift close reconciliation).
+ * Implements Section 2.6 formula:
+ * expectedCash = openingCash + cashSales(net after change) + dueCollectedInCash
+ *   − cashRefunds + cashIn − cashOut − supplierPaymentsInCash − expensesPaidInCash
  */
 object ShiftCloseCalculator {
 
@@ -36,7 +42,10 @@ object ShiftCloseCalculator {
         payments: List<SalePayment>,
         returns: List<SaleReturn>,
         cashMovements: List<CashMovement>,
-        countedCash: Money? = shift.countedCash
+        countedCash: Money? = shift.countedCash,
+        dueCollectedInCash: Money = Money.ZERO,
+        supplierPaymentsInCash: Money = Money.ZERO,
+        expensesPaidInCash: Money = Money.ZERO
     ): ShiftSummaryReport {
         val activeSales = sales.filterNot { it.isVoided }
         val activeSaleById = activeSales.associateBy { it.id }
@@ -48,10 +57,10 @@ object ShiftCloseCalculator {
                 methodMinor[payment.method] = (methodMinor[payment.method] ?: 0L) + payment.amount.minorUnits
             }
         }
-        // Adjust CASH tender down by cash change returned to customers so method total reflects net cash kept.
+
         val totalChangeMinor = activeSales.sumOf { it.change.minorUnits }
-        methodMinor[PaymentMethod.CASH] = ((methodMinor[PaymentMethod.CASH] ?: 0L) - totalChangeMinor)
-            .coerceAtLeast(0L)
+        val netCashSalesMinor = ((methodMinor[PaymentMethod.CASH] ?: 0L) - totalChangeMinor).coerceAtLeast(0L)
+        methodMinor[PaymentMethod.CASH] = netCashSalesMinor
 
         val cashInMinor = cashMovements.filter { it.isCashIn }.sumOf { it.amount.minorUnits }
         val cashOutMinor = cashMovements.filterNot { it.isCashIn }.sumOf { it.amount.minorUnits }
@@ -59,12 +68,14 @@ object ShiftCloseCalculator {
             .filter { it.refundMethod == PaymentMethod.CASH }
             .sumOf { it.refundTotal.minorUnits }
 
-        val netCashSalesMinor = methodMinor[PaymentMethod.CASH] ?: 0L
         val expectedCashMinor = shift.openingCash.minorUnits +
             netCashSalesMinor +
+            dueCollectedInCash.minorUnits -
+            cashRefundsMinor +
             cashInMinor -
             cashOutMinor -
-            cashRefundsMinor
+            supplierPaymentsInCash.minorUnits -
+            expensesPaidInCash.minorUnits
 
         val grossSalesMinor = activeSales.sumOf { it.grandTotal.minorUnits }
         val returnsMinor = returns.sumOf { it.refundTotal.minorUnits }
@@ -82,6 +93,9 @@ object ShiftCloseCalculator {
             cashIn = Money(cashInMinor),
             cashOut = Money(cashOutMinor),
             cashRefunds = Money(cashRefundsMinor),
+            dueCollectedInCash = dueCollectedInCash,
+            supplierPaymentsInCash = supplierPaymentsInCash,
+            expensesPaidInCash = expensesPaidInCash,
             expectedCashInDrawer = Money(expectedCashMinor),
             countedCash = countedCash,
             overShort = overShort

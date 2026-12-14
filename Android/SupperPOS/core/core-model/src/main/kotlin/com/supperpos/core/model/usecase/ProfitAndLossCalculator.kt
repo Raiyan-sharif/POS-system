@@ -13,34 +13,38 @@ object ProfitAndLossCalculator {
         sales: List<SaleReportRow>,
         items: List<SaleItemReportRow>,
         returns: List<ReturnReportRow>,
-        expensesMinor: Long
+        expensesMinor: Long,
+        damageWriteOffMinor: Long = 0L
     ): ProfitAndLossReport {
         val activeSales = sales.filter { !it.isVoided }
         val activeItems = items.filter { !it.isVoidedSale }
-        val grossSalesMinor = activeSales.sumOf { it.grandTotalMinor }
-        val taxCollectedMinor = activeSales.sumOf { it.taxMinor }
-        val refundsMinor = returns.sumOf { it.totalRefundMinor }
-        val netRevenueExclTaxMinor = (grossSalesMinor - taxCollectedMinor - refundsMinor).coerceAtLeast(0L)
+
+        // Net sales excl VAT = sum of line net amounts (taxable base) - returns net
+        val grossNetSalesExclVatMinor = activeSales.sumOf { it.subtotalMinor - it.totalDiscountMinor }
+        val refundsNetMinor = returns.sumOf { it.totalRefundMinor - it.taxRefundMinor }
+        val netSalesAfterReturnsMinor = (grossNetSalesExclVatMinor - refundsNetMinor).coerceAtLeast(0L)
+
+        val taxCollectedMinor = activeSales.sumOf { it.taxMinor } - returns.sumOf { it.taxRefundMinor }
 
         val grossCogsMinor = activeItems.sumOf { it.totalCostMinor }
         val restockedCostMinor = returns.sumOf { it.restockedCostMinor }
         val cogsMinor = (grossCogsMinor - restockedCostMinor).coerceAtLeast(0L)
 
-        val grossProfitMinor = netRevenueExclTaxMinor - cogsMinor
-        val grossMarginPercent = if (netRevenueExclTaxMinor > 0L) {
+        val grossProfitMinor = netSalesAfterReturnsMinor - cogsMinor
+        val grossMarginPercent = if (netSalesAfterReturnsMinor > 0L) {
             BigDecimal(grossProfitMinor)
                 .multiply(BigDecimal(100))
-                .divide(BigDecimal(netRevenueExclTaxMinor), 2, RoundingMode.HALF_UP)
+                .divide(BigDecimal(netSalesAfterReturnsMinor), 2, RoundingMode.HALF_UP)
                 .toDouble()
         } else {
             0.0
         }
-        val netProfitMinor = grossProfitMinor - expensesMinor
+        val netProfitMinor = grossProfitMinor - expensesMinor - damageWriteOffMinor
         return ProfitAndLossReport(
-            grossSalesMinor = grossSalesMinor,
-            refundsMinor = refundsMinor,
+            grossSalesMinor = activeSales.sumOf { it.grandTotalMinor },
+            refundsMinor = returns.sumOf { it.totalRefundMinor },
             taxCollectedMinor = taxCollectedMinor,
-            netRevenueExclTaxMinor = netRevenueExclTaxMinor,
+            netRevenueExclTaxMinor = netSalesAfterReturnsMinor,
             cogsMinor = cogsMinor,
             grossProfitMinor = grossProfitMinor,
             grossMarginPercent = grossMarginPercent,

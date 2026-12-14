@@ -43,12 +43,14 @@ class CalculateCartTotalsUseCaseTest {
         assertEquals(Money.fromMajor(200), result.subtotal)
         assertEquals(Money.fromMajor(15), result.itemDiscountTotal)
         assertEquals(Money.fromMajor(10), result.cartDiscountTotal)
-        // Adjusted tax = 925 * 175 / 185 = 875 paisa (8.75)
-        assertEquals(Money(875L), result.taxTotal)
+        // Line 1 cart share = 7.30, taxable = 127.70, 5% VAT = 6.39 (639)
+        // Line 2 cart share = 2.70, taxable = 47.30, 5% VAT = 2.37 (237)
+        // Total tax = 639 + 237 = 876 paisa (8.76)
+        assertEquals(Money(876L), result.taxTotal)
         // Service = 2% of 175.00 = 3.50 (350)
         assertEquals(Money(350L), result.serviceCharge)
-        // Unrounded = 175.00 + 8.75 + 3.50 = 187.25 -> rounds HALF_UP to 0.50 => 187.50 (+25 paisa)
-        assertEquals(Money(25L), result.roundingDelta)
+        // Unrounded = 175.00 + 8.76 + 3.50 = 187.26 -> rounds HALF_UP to 0.50 => 187.50 (+24 paisa)
+        assertEquals(Money(24L), result.roundingDelta)
         assertEquals(Money(18750L), result.grandTotal)
     }
 

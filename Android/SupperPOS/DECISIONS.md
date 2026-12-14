@@ -68,8 +68,6 @@
 - **Decision:** Split offline date-range reporting SQL queries into a dedicated `ReportsSalesDao` (keeping `SalesDao` concise for transactional checkout), reuse `ProductSpreadsheetCodec` (`writeCsv`/`writeXlsx`) + paginated `ReportPdfWriter` (`PdfDocument` + `FileProvider`) for report exports, and render Dashboard 7/30-day bar charts and breakdown bars directly using Jetpack Compose `Canvas` and Material 3 indicators rather than adding external charting dependencies.
 - **Reason:** Avoids Room schema changes and Detekt interface bloat while guaranteeing 100% deterministic offline chart/export rendering and zero external charting API churn or R8 overhead.
 
-
-
-
-
-
+## ADR-018: Canonical Pricing Engine & Largest-Remainder Cart Discount Distribution
+- **Decision:** Refactor `CalculateCartTotalsUseCase` into the canonical `PricingEngine` in `:core:core-model` enforcing 10-step calculation order: integer minor units (`Money`), fractional quantity `BigDecimal` (scale 3), line-level cart discount allocation via largest-remainder method (ties to earlier lines), line-level tax calculation, service charge, and cash rounding adjustment stored as signed integer minor units. Validate using Golden Tests T1–T15 (`GoldenCalculationTest.kt`).
+- **Reason:** Guarantees exact, deterministic monetary totals across cart, receipts, saved sales, returns, shift reports, and P&L analytics without floating-point rounding drift.

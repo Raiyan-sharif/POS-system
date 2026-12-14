@@ -98,6 +98,7 @@ data class SalesUiState(
         subtotal = Money.ZERO,
         itemDiscountTotal = Money.ZERO,
         cartDiscountTotal = Money.ZERO,
+        taxableBaseTotal = Money.ZERO,
         taxTotal = Money.ZERO,
         serviceCharge = Money.ZERO,
         roundingDelta = Money.ZERO,

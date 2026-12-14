@@ -17,6 +17,7 @@ import com.supperpos.core.database.dao.PrinterDao
 import com.supperpos.core.database.dao.ProductDao
 import com.supperpos.core.database.dao.PurchaseAndSupplierDao
 import com.supperpos.core.database.dao.ReportsSalesDao
+import com.supperpos.core.database.dao.RestaurantDao
 import com.supperpos.core.database.dao.SalesDao
 import com.supperpos.core.database.dao.ShiftDao
 import com.supperpos.core.database.dao.StockLedgerDao
@@ -104,4 +105,7 @@ object DatabaseModule {
 
     @Provides
     fun provideExpenseDao(db: SupperPosDatabase): ExpenseDao = db.expenseDao()
+
+    @Provides
+    fun provideRestaurantDao(db: SupperPosDatabase): RestaurantDao = db.restaurantDao()
 }

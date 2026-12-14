@@ -68,7 +68,7 @@ class Phase9ReportsAndDashboardUiTest {
             salesByHour = listOf(ChartPoint("11:00", 21_000L)),
             alerts = DashboardAlertsSnapshot(lowStockCount = 2, expiringSoonCount = 1, pendingSyncCount = 3),
             lowStockProductNames = listOf("Miniket Rice"),
-            branchAggregates = listOf(BranchDailyAggregate("br-1", "Mirpur", "261214", 26_000L, 24_000L, 2_000L, 2))
+            branchAggregates = listOf(BranchDailyAggregate("br-1", "Mirpur", "261214", 26_000L, 24_000L, 2_000L, 2, "Local"))
         )
 
         composeRule.setContent {

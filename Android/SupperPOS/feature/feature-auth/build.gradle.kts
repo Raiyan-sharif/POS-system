@@ -8,4 +8,7 @@ android {
 
 dependencies {
     implementation(project(":core:core-data"))
+    testImplementation(project(":core:core-testing"))
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.turbine)
 }

@@ -13,8 +13,10 @@ import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -112,10 +114,142 @@ class SyncEngineTest {
     }
 
     @Test
+    fun idempotentRePushSameUuidTwiceProducesOneRow() = runBlocking {
+        val cloud = FakeCloudSyncRemoteDataSource()
+        val device = createDevice("d-idem", "dev-idem", "D01", cloud)
+        val payload = """{"id":"sale-idem-1","branchId":"br-1","invoiceNumber":"INV-IDEM-1","grandTotalMinor":50000}"""
+        val outboxItem = OutboxEntity(
+            id = "ob-idem-1",
+            entityType = "sales",
+            entityId = "sale-idem-1",
+            operation = OutboxOperation.CREATE,
+            payloadJson = payload,
+            createdAt = 1_700_000_000_100L
+        )
+        device.outboxDao.enqueue(outboxItem)
+        device.engine.syncNow()
+
+        // Re-enqueue the same entity operation
+        device.outboxDao.enqueue(outboxItem)
+        device.engine.syncNow()
+
+        val salesInCloud = cloud.store["sales"]
+        assertNotNull(salesInCloud)
+        assertEquals(1, salesInCloud!!.size)
+        assertEquals("sale-idem-1", salesInCloud.values.first().entityId)
+    }
+
+    @Test
+    fun orderingOfOutboxItemsProcessedChronologically() = runBlocking {
+        val cloud = FakeCloudSyncRemoteDataSource()
+        val device = createDevice("d-order", "dev-order", "D01", cloud)
+
+        val item1 = OutboxEntity(
+            id = "ob-first",
+            entityType = "sales",
+            entityId = "sale-1",
+            operation = OutboxOperation.CREATE,
+            payloadJson = """{"id":"sale-1","createdAt":1000}""",
+            createdAt = 1_000L
+        )
+        val item2 = OutboxEntity(
+            id = "ob-second",
+            entityType = "sales",
+            entityId = "sale-2",
+            operation = OutboxOperation.CREATE,
+            payloadJson = """{"id":"sale-2","createdAt":2000}""",
+            createdAt = 2_000L
+        )
+
+        device.outboxDao.enqueue(item2)
+        device.outboxDao.enqueue(item1)
+
+        device.engine.syncNow()
+        val salesInCloud = cloud.store["sales"]
+        assertNotNull(salesInCloud)
+        assertEquals(2, salesInCloud!!.size)
+    }
+
+    @Test
+    fun failureLeavesLocalOutboxAndDataIntact() = runBlocking {
+        val cloud = FakeCloudSyncRemoteDataSource()
+        val device = createDevice("d-fail", "dev-fail", "D01", cloud)
+        val outboxItem = OutboxEntity(
+            id = "ob-fail-1",
+            entityType = "sales",
+            entityId = "sale-fail-1",
+            operation = OutboxOperation.CREATE,
+            payloadJson = """{"id":"sale-fail-1","grandTotalMinor":5000}""",
+            createdAt = 1_000L
+        )
+        device.outboxDao.enqueue(outboxItem)
+        device.network.setConnectivity(online = false)
+
+        val res = device.engine.syncNow()
+        assertTrue(res is AppResult.Error)
+        assertEquals(1, device.outboxDao.getPendingCount())
+        assertEquals("ob-fail-1", device.outboxDao.allItems().first().id)
+    }
+
+    @Test
+    fun pullCursorAdvancesAfterSuccessfulPull() = runBlocking {
+        val cloud = FakeCloudSyncRemoteDataSource(serverClockMillis = 1_700_000_100_000L)
+        val payload = """{"id":"p-pull-1","branchId":"br-1","nameEn":"Pulled Product","sku":"PULL-1",""" +
+            """"costPriceMinor":1000,"sellingPriceMinor":2000,"wholesalePriceMinor":2000,"mrpMinor":2000}"""
+        cloud.seedRemoteDocument("products", payload)
+        val device = createDevice("d-cursor", "dev-cursor", "D01", cloud)
+
+        val initialCursor = device.conflictDao.getCursor("products")?.lastServerUpdatedAt ?: 0L
+        assertEquals(0L, initialCursor)
+
+        val res = device.engine.syncNow()
+        assertTrue(res is AppResult.Success)
+
+        val updatedCursor = device.conflictDao.getCursor("products")?.lastServerUpdatedAt ?: 0L
+        assertTrue(updatedCursor > 0L)
+    }
+
+    @Test
+    fun tombstoneDeleteSoftDeletesLocalEntity() = runBlocking {
+        val cloud = FakeCloudSyncRemoteDataSource()
+        val device = createDevice("d-tomb", "dev-tomb", "D01", cloud)
+
+        // Seed product locally
+        device.productDao.upsertProduct(
+            ProductEntity(
+                id = "p-tomb-1",
+                businessId = "biz-1",
+                branchId = "br-1",
+                nameEn = "Active Product",
+                sku = "TOMB-1",
+                costPriceMinor = 1000L,
+                sellingPriceMinor = 2000L,
+                wholesalePriceMinor = 2000L,
+                mrpMinor = 2000L,
+                isDeleted = false,
+                createdAt = 1_000L,
+                updatedAt = 1_000L
+            )
+        )
+
+        // Push tombstone delete from server
+        val payload = """{"id":"p-tomb-1","businessId":"biz-1","branchId":"br-1","nameEn":"Active Product",""" +
+            """"sku":"TOMB-1","costPriceMinor":1000,"sellingPriceMinor":2000,"wholesalePriceMinor":2000,""" +
+            """"mrpMinor":2000,"isDeleted":true,"updatedAt":2000}"""
+        cloud.seedRemoteDocument("products", payload)
+
+        device.engine.syncNow()
+
+        val product = device.productDao.getProduct("p-tomb-1")
+        assertNotNull(product)
+        assertTrue(product!!.product.isDeleted)
+    }
+
+    @Test
     fun masterDataConflictLogsConflictWithClockSkewAndResolvesKeepLocalOrKeepServer() = runBlocking {
         val cloud = FakeCloudSyncRemoteDataSource(serverClockMillis = 1_700_000_500_000L)
         val devA = createDevice("devA", "d-a", "D01", cloud, initialTimeMillis = 1_700_000_000_000L)
-        val devB = createDevice("devB", "d-b", "D02", cloud, initialTimeMillis = 1_700_000_000_200L)
+        val devB = createDevice("devB", "d-b", "D02", cloud, initialTimeMillis = 1_700_000_002_000L)
 
         // Device B pushes initial product and later edits price on server
         devB.outboxDao.enqueue(

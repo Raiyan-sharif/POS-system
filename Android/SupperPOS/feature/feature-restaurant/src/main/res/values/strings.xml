@@ -1,4 +1,29 @@
 <resources>
     <string name="feature_restaurant_title">Tables &amp; Kitchen (KOT)</string>
     <string name="feature_restaurant_subtitle">Dine-in tables, modifiers, and kitchen order tickets</string>
+    <string name="restaurant_tables_title">Floor Tables &amp; Orders</string>
+    <string name="restaurant_takeaway">Takeaway</string>
+    <string name="restaurant_delivery">Delivery</string>
+    <string name="restaurant_add_table">Add Table</string>
+    <string name="restaurant_table_name">Table Name (e.g. T5)</string>
+    <string name="restaurant_table_seats">Seats</string>
+    <string name="restaurant_modifiers_title">Modifiers &amp; Combos</string>
+    <string name="restaurant_add_modifier">Add Modifier</string>
+    <string name="restaurant_modifier_name">Modifier Name</string>
+    <string name="restaurant_modifier_price">Price Delta (৳)</string>
+    <string name="restaurant_is_combo">Combo Add-On</string>
+    <string name="restaurant_menu_items">Tap Dish to Add</string>
+    <string name="restaurant_no_menu_items">Add products in Products tab first</string>
+    <string name="restaurant_send_kot">Send KOT</string>
+    <string name="restaurant_merge_tables">Merge Tables</string>
+    <string name="restaurant_merge_source">From Table</string>
+    <string name="restaurant_merge_target">Into Table</string>
+    <string name="restaurant_merge_confirm">Merge</string>
+    <string name="restaurant_split_bill">Split Bill</string>
+    <string name="restaurant_split_by_items">Or Split by Selected Items</string>
+    <string name="restaurant_split_items_confirm">Move Selected to Split Bill</string>
+    <string name="restaurant_bill_total">Bill Total: %1$s</string>
+    <string name="restaurant_settle_order">Settle &amp; Free Table</string>
+    <string name="restaurant_save">Save</string>
+    <string name="restaurant_cancel">Cancel</string>
 </resources>
