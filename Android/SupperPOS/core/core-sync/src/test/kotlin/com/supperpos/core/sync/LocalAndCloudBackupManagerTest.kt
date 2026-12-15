@@ -30,15 +30,7 @@ class LocalAndCloudBackupManagerTest {
     @Test
     fun createLocalEncryptedBackupEncryptsRestoresAndPrunes() = runBlocking {
         val backupDir = tempFolder.newFolder("backups")
-        val dsFile = File(tempFolder.newFolder("ds"), "backup.preferences_pb")
-        val prefs = AppPreferencesDataSource(
-            PreferenceDataStoreFactory.create(
-                scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
-                produceFile = { dsFile }
-            )
-        )
-        prefs.setSessionContext("biz-1", "br-1", "dev-1", "D01")
-        prefs.setCurrentUser("user-1")
+        val prefs = TestInMemoryAppPreferencesDataSource("biz-1", "br-1", "dev-1", "D01", "user-1")
 
         val stockDao = FakeStockLedgerDao()
         val productDao = FakeProductDao(stockDao)

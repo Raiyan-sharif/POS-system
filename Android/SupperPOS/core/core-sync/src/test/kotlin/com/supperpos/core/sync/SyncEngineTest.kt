@@ -2,6 +2,7 @@ package com.supperpos.core.sync
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.supperpos.core.common.AppResult
+import com.supperpos.core.common.CurrencyGrouping
 import com.supperpos.core.database.entity.OutboxEntity
 import com.supperpos.core.database.entity.ProductEntity
 import com.supperpos.core.database.entity.StockMovementEntity
@@ -21,6 +22,67 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import io.mockk.mockk
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+
+class TestInMemoryAppPreferencesDataSource(
+    bizId: String = "biz-1",
+    branchId: String = "br-1",
+    devId: String = "dev-1",
+    devCode: String = "D01",
+    userId: String = "user-1"
+) : com.supperpos.core.datastore.AppPreferencesDataSource(mockk(relaxed = true)) {
+    private val state = MutableStateFlow(
+        com.supperpos.core.datastore.AppPreferences(
+            businessId = bizId,
+            branchId = branchId,
+            deviceId = devId,
+            deviceCode = devCode,
+            currentUserId = userId,
+            onboardingCompleted = true
+        )
+    )
+
+    private val cursors = mutableMapOf<String, Long>()
+
+    override val preferences: Flow<com.supperpos.core.datastore.AppPreferences> = state
+
+    override suspend fun setSessionContext(
+        businessId: String,
+        branchId: String,
+        deviceId: String,
+        deviceCode: String
+    ) {
+        state.value = state.value.copy(
+            businessId = businessId,
+            branchId = branchId,
+            deviceId = deviceId,
+            deviceCode = deviceCode
+        )
+    }
+
+    override suspend fun setCurrentUser(userId: String) {
+        state.value = state.value.copy(currentUserId = userId)
+    }
+
+    override suspend fun setSyncMetadata(
+        wifiOnlySync: Boolean?,
+        lastSyncAtMillis: Long?,
+        serverClockOffsetMillis: Long?
+    ) {
+        state.value = state.value.copy(
+            wifiOnlySync = wifiOnlySync ?: state.value.wifiOnlySync,
+            lastSyncAtMillis = lastSyncAtMillis ?: state.value.lastSyncAtMillis,
+            serverClockOffsetMillis = serverClockOffsetMillis ?: state.value.serverClockOffsetMillis
+        )
+    }
+
+    override suspend fun getCollectionCursor(collection: String): Long = cursors[collection] ?: 0L
+    override suspend fun setCollectionCursor(collection: String, serverUpdatedAt: Long) {
+        cursors[collection] = serverUpdatedAt
+    }
+}
 
 class SyncEngineTest {
 
@@ -46,16 +108,7 @@ class SyncEngineTest {
         cloud: FakeCloudSyncRemoteDataSource,
         initialTimeMillis: Long = 1_700_000_000_000L
     ): DeviceHarness {
-        val dataStoreFile = File(tempFolder.newFolder("ds-$name"), "prefs.preferences_pb")
-        val dataStore = PreferenceDataStoreFactory.create(
-            scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
-            produceFile = { dataStoreFile }
-        )
-        val prefs = com.supperpos.core.datastore.AppPreferencesDataSource(dataStore)
-        runBlocking {
-            prefs.setSessionContext("biz-1", "br-1", deviceId, deviceCode)
-            prefs.setCurrentUser("user-1")
-        }
+        val prefs = TestInMemoryAppPreferencesDataSource("biz-1", "br-1", deviceId, deviceCode, "user-1")
         val outboxDao = FakeOutboxDao()
         val conflictDao = FakeSyncConflictDao()
         val stockDao = FakeStockLedgerDao()

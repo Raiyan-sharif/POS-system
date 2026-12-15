@@ -42,8 +42,8 @@ data class AppPreferences(
 }
 
 @Singleton
-class AppPreferencesDataSource @Inject constructor(private val dataStore: DataStore<Preferences>) {
-    val preferences: Flow<AppPreferences> = dataStore.data.map { prefs ->
+open class AppPreferencesDataSource @Inject constructor(private val dataStore: DataStore<Preferences>) {
+    open val preferences: Flow<AppPreferences> = dataStore.data.map { prefs ->
         AppPreferences(
             businessId = prefs[KEY_BUSINESS_ID].orEmpty(),
             branchId = prefs[KEY_BRANCH_ID].orEmpty(),
@@ -67,7 +67,7 @@ class AppPreferencesDataSource @Inject constructor(private val dataStore: DataSt
         )
     }
 
-    suspend fun setSessionContext(businessId: String, branchId: String, deviceId: String, deviceCode: String) {
+    open suspend fun setSessionContext(businessId: String, branchId: String, deviceId: String, deviceCode: String) {
         dataStore.edit { prefs ->
             prefs[KEY_BUSINESS_ID] = businessId
             prefs[KEY_BRANCH_ID] = branchId
@@ -76,19 +76,44 @@ class AppPreferencesDataSource @Inject constructor(private val dataStore: DataSt
         }
     }
 
-    suspend fun setCurrentUser(userId: String) {
+    open suspend fun completeOnboardingSetup(
+        businessId: String,
+        branchId: String,
+        deviceId: String,
+        deviceCode: String,
+        currentUserId: String,
+        languageCode: String,
+        useBanglaDigits: Boolean,
+        currencySymbol: String,
+        grouping: CurrencyGrouping
+    ) {
+        dataStore.edit { prefs ->
+            prefs[KEY_BUSINESS_ID] = businessId
+            prefs[KEY_BRANCH_ID] = branchId
+            prefs[KEY_DEVICE_ID] = deviceId
+            prefs[KEY_DEVICE_CODE] = deviceCode
+            prefs[KEY_CURRENT_USER_ID] = currentUserId
+            prefs[KEY_LANGUAGE_CODE] = languageCode
+            prefs[KEY_USE_BANGLA_DIGITS] = useBanglaDigits
+            prefs[KEY_CURRENCY_SYMBOL] = currencySymbol
+            prefs[KEY_CURRENCY_GROUPING] = grouping.name
+            prefs[KEY_ONBOARDING_COMPLETED] = true
+        }
+    }
+
+    open suspend fun setCurrentUser(userId: String) {
         dataStore.edit { prefs -> prefs[KEY_CURRENT_USER_ID] = userId }
     }
 
-    suspend fun setActiveShift(shiftId: String) {
+    open suspend fun setActiveShift(shiftId: String) {
         dataStore.edit { prefs -> prefs[KEY_ACTIVE_SHIFT_ID] = shiftId }
     }
 
-    suspend fun setOnboardingCompleted(completed: Boolean) {
+    open suspend fun setOnboardingCompleted(completed: Boolean) {
         dataStore.edit { prefs -> prefs[KEY_ONBOARDING_COMPLETED] = completed }
     }
 
-    suspend fun setLocalization(
+    open suspend fun setLocalization(
         languageCode: String,
         useBanglaDigits: Boolean,
         currencySymbol: String,
@@ -114,7 +139,7 @@ class AppPreferencesDataSource @Inject constructor(private val dataStore: DataSt
         }
     }
 
-    suspend fun setSyncMetadata(
+    open suspend fun setSyncMetadata(
         wifiOnlySync: Boolean? = null,
         lastSyncAtMillis: Long? = null,
         serverClockOffsetMillis: Long? = null
@@ -126,12 +151,12 @@ class AppPreferencesDataSource @Inject constructor(private val dataStore: DataSt
         }
     }
 
-    suspend fun getCollectionCursor(collection: String): Long {
+    open suspend fun getCollectionCursor(collection: String): Long {
         val key = longPreferencesKey("pull_cursor_$collection")
         return dataStore.data.first()[key] ?: 0L
     }
 
-    suspend fun setCollectionCursor(collection: String, serverUpdatedAt: Long) {
+    open suspend fun setCollectionCursor(collection: String, serverUpdatedAt: Long) {
         val key = longPreferencesKey("pull_cursor_$collection")
         dataStore.edit { prefs -> prefs[key] = serverUpdatedAt }
     }

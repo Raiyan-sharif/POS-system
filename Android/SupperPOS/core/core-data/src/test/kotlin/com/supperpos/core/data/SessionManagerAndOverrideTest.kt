@@ -2,6 +2,7 @@ package com.supperpos.core.data
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.supperpos.core.common.AppResult
+import com.supperpos.core.common.CurrencyGrouping
 import com.supperpos.core.common.PinHasher
 import com.supperpos.core.common.TimeProvider
 import com.supperpos.core.data.auth.OnboardingSetupRequest
@@ -26,8 +27,12 @@ import com.supperpos.core.model.StaffUser
 import com.supperpos.core.model.TaxMode
 import com.supperpos.core.model.UserRole
 import com.supperpos.core.network.OfflineCapableAuthRemoteDataSource
+import java.io.File
 import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -77,6 +82,58 @@ private class FakeStaffRepo : StaffRepository {
     }
 }
 
+private class FakeInMemoryPreferencesDataSource : AppPreferencesDataSource(mockk(relaxed = true)) {
+    private val state = MutableStateFlow(com.supperpos.core.datastore.AppPreferences())
+    override val preferences: Flow<com.supperpos.core.datastore.AppPreferences> = state
+
+    override suspend fun completeOnboardingSetup(
+        businessId: String,
+        branchId: String,
+        deviceId: String,
+        deviceCode: String,
+        currentUserId: String,
+        languageCode: String,
+        useBanglaDigits: Boolean,
+        currencySymbol: String,
+        grouping: CurrencyGrouping
+    ) {
+        state.value = state.value.copy(
+            businessId = businessId,
+            branchId = branchId,
+            deviceId = deviceId,
+            deviceCode = deviceCode,
+            currentUserId = currentUserId,
+            languageCode = languageCode,
+            useBanglaDigits = useBanglaDigits,
+            currencySymbol = currencySymbol,
+            currencyGrouping = grouping,
+            onboardingCompleted = true
+        )
+    }
+
+    override suspend fun setSessionContext(
+        businessId: String,
+        branchId: String,
+        deviceId: String,
+        deviceCode: String
+    ) {
+        state.value = state.value.copy(
+            businessId = businessId,
+            branchId = branchId,
+            deviceId = deviceId,
+            deviceCode = deviceCode
+        )
+    }
+
+    override suspend fun setCurrentUser(userId: String) {
+        state.value = state.value.copy(currentUserId = userId)
+    }
+
+    override suspend fun setOnboardingCompleted(completed: Boolean) {
+        state.value = state.value.copy(onboardingCompleted = completed)
+    }
+}
+
 private class MutableTimeProvider(var now: Long) : TimeProvider {
     override fun nowMillis(): Long = now
 }
@@ -96,11 +153,7 @@ class SessionManagerAndOverrideTest {
 
     @Test
     fun `onboarding creates owner and roles then locks and unlocks with cashier pin offline`() = runTest {
-        val dataStore = PreferenceDataStoreFactory.create(
-            scope = backgroundScope,
-            produceFile = { tmpFolder.newFile("session_test.preferences_pb") }
-        )
-        val prefs = AppPreferencesDataSource(dataStore)
+        val prefs = FakeInMemoryPreferencesDataSource()
         val businessRepo = FakeBusinessRepo()
         val staffRepo = FakeStaffRepo()
         val auditRepo: AuditLogRepository = mockk(relaxed = true)

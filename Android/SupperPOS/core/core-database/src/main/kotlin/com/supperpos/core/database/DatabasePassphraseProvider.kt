@@ -23,17 +23,25 @@ class DatabasePassphraseProvider(private val context: Context) {
         val encodedIv = prefs.getString(KEY_WRAPPED_IV, null)
 
         if (encodedCipher != null && encodedIv != null) {
-            val cipherBytes = Base64.decode(encodedCipher, Base64.NO_WRAP)
-            val ivBytes = Base64.decode(encodedIv, Base64.NO_WRAP)
-            return decryptWithKeystore(cipherBytes, ivBytes)
+            val decrypted = runCatching {
+                val cipherBytes = Base64.decode(encodedCipher, Base64.NO_WRAP)
+                val ivBytes = Base64.decode(encodedIv, Base64.NO_WRAP)
+                decryptWithKeystore(cipherBytes, ivBytes)
+            }.getOrNull()
+
+            if (decrypted != null) return decrypted
         }
 
+        return createAndSavePassphrase(prefs)
+    }
+
+    private fun createAndSavePassphrase(prefs: android.content.SharedPreferences): ByteArray {
         val rawPassphrase = ByteArray(PASSPHRASE_BYTE_LENGTH).also { SecureRandom().nextBytes(it) }
         val (cipherBytes, ivBytes) = encryptWithKeystore(rawPassphrase)
         prefs.edit()
             .putString(KEY_WRAPPED_PASSPHRASE, Base64.encodeToString(cipherBytes, Base64.NO_WRAP))
             .putString(KEY_WRAPPED_IV, Base64.encodeToString(ivBytes, Base64.NO_WRAP))
-            .apply()
+            .commit()
         return rawPassphrase
     }
 
